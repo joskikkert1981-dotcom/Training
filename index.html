@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rust of trainen</title>
+<title>Kikkert Cross Coach</title>
 <style>
 :root{color-scheme:light;--bg:#eef1ea;--vlak:#fff;--tekst:#1d2b22;--zacht:#56665b;--lijn:#cbd3c6;--actie:#1f6b45;--op:#fff;--fout:#a3361f}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#131a15;--vlak:#1d2720;--tekst:#e7eee8;--zacht:#a3b3a7;--lijn:#35453a;--actie:#7fd1a2;--op:#0f2418;--fout:#ff9b85}}
@@ -28,11 +28,13 @@ select{font:inherit;padding:8px;border-radius:8px;background:var(--vlak);color:v
 .balk{display:block;color:#fff;font-size:1.05rem;font-weight:700;padding:12px;border-radius:8px;margin:20px 0 8px;cursor:pointer}
 summary.balk::after{content:"▼";float:right}
 details[open]>summary.balk::after{content:"▲"}
+li.race{border-left-color:#b23a27;font-weight:700}
+.kaart-hrv{background:var(--vlak);border-left:6px solid var(--lijn);border-radius:10px;padding:12px;color:var(--tekst)}
 [hidden]{display:none}
 </style>
 </head>
 <body>
-<h1>🚵 Rust of trainen</h1>
+<h1>🐸 Kikkert Cross Coach</h1>
 
 <section id="login">
 <p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard.</p>
@@ -45,14 +47,13 @@ details[open]>summary.balk::after{content:"▲"}
 <p>Je vorm vandaag</p>
 <p id="vorm"></p>
 <p id="uitleg"></p>
+<div id="stoplicht" class="kaart-hrv"></div>
 
 <button id="kopieer">Kopieer overzicht voor Claude</button>
 <p id="gekopieerd" role="status"></p>
 <textarea id="tekst" rows="8" style="width:100%" hidden></textarea>
 
-<h2 class="balk" style="background:#b23a27">🏁 Volgende wedstrijd</h2>
 <p id="volgende" style="font-size:1.2rem;font-weight:700;color:var(--tekst)"></p>
-<ul id="races"></ul>
 
 <details id="tijden">
 <summary class="balk" style="background:#1f6b45">⏱️ Beschikbaarheid (komende 2 weken)</summary>
@@ -61,13 +62,15 @@ details[open]>summary.balk::after{content:"▲"}
 </details>
 
 <details>
-<summary class="balk" style="background:#1d5f91">📅 Trainingen ertussen</summary>
+<summary class="balk" style="background:#1d5f91">📅 Agenda</summary>
 <p>Zet alleen in je kalender wat je echt gaat doen. Ben je moe of ziek, sla dan over.</p>
 <ul id="schema"></ul>
 </details>
 
-<h2 class="balk" style="background:#6b429e">🚴 Laatste ritten</h2>
+<details>
+<summary class="balk" style="background:#6b429e">🚴 Laatste ritten</summary>
 <ul id="ritten"></ul>
+</details>
 
 <button id="vergeet" class="stil">Sleutel van dit toestel wissen</button>
 </section>
@@ -248,8 +251,14 @@ function toonSchema() {
   } else {
     $('volgende').textContent = 'Geen wedstrijden meer in dit schema.';
   }
-  $('races').replaceChildren(...komend.map(([d, naam]) => regel('🏁 ' + naam, mooi(d))));
-  $('schema').replaceChildren(...pasAan(maakSchema(nu), nu).map(([d, w]) => {
+    const items = [...komend.map(([d, n]) => [d, null, n]), ...pasAan(maakSchema(nu), nu)];
+  items.sort((x, y) => x[0].localeCompare(y[0]));
+  $('schema').replaceChildren(...items.map(([d, w, naam]) => {
+    if (!w) {
+      const r = regel(`🏁 ${mooi(d)}: ${naam}`, 'Wedstrijd');
+      r.className = 'kaart race';
+      return r;
+    }
     const [icoon, kleur] = STIJL.get(w);
     const li = regel(`${icoon} ${mooi(d)}: ${w[0]}`, w[1]);
     li.className = 'kaart';
@@ -267,6 +276,61 @@ function toonSchema() {
 }
 toonDagen();
 toonSchema();
+
+function signalen(welzijn) {
+  const gisteren = dag(terug(1));
+  const reeks = veld => welzijn.filter(x => x[veld] > 0);
+  const vers = veld => { const r = reeks(veld), l = r[r.length - 1]; return l && l.id >= gisteren ? l[veld] : null; };
+  const eerder = veld => reeks(veld).slice(0, -1).map(x => x[veld]);
+  const gem = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const uit = [];
+
+  const w = welzijn.filter(x => x.ctl != null && x.atl != null).pop();
+  if (w) {
+    const v = Math.round(w.ctl - w.atl);
+    uit.push(['Vorm ' + v, v < -25 ? 2 : v < -10 ? 1 : 0]);
+  } else uit.push(['Vorm onbekend', null]);
+
+  const hrv = vers('hrv'), h = eerder('hrv');
+  if (hrv && h.length >= 7) {
+    const m = gem(h);
+    const laag = m - Math.max(Math.sqrt(gem(h.map(x => (x - m) ** 2))), m * 0.05);
+    const drie = reeks('hrv').slice(-3).every(x => x.hrv < laag);
+    uit.push([`HRV ${Math.round(hrv)} (normaal ${Math.round(m)})`, drie ? 2 : hrv < laag ? 1 : 0]);
+  } else uit.push(['HRV: geen vergelijking mogelijk', null]);
+
+  const rust = vers('restingHR'), r = eerder('restingHR');
+  if (rust && r.length >= 7) {
+    const m = gem(r);
+    uit.push([`Rusthartslag ${rust} (normaal ${Math.round(m)})`, rust >= m + 8 ? 2 : rust >= m + 5 ? 1 : 0]);
+  } else uit.push(['Rusthartslag: geen vergelijking mogelijk', null]);
+
+  const slaap = vers('sleepSecs');
+  if (slaap) {
+    const u = slaap / 3600;
+    uit.push([`Slaap ${u.toFixed(1).replace('.', ',')} uur`, u < 5 ? 2 : u < 6.5 ? 1 : 0]);
+  } else uit.push(['Slaap: geen meting', null]);
+  return uit;
+}
+
+function toonStoplicht(welzijn) {
+  const lijst = signalen(welzijn);
+  const punten = lijst.reduce((t, x) => t + (x[1] || 0), 0);
+  const gemeten = lijst.filter(x => x[1] != null).length;
+  const [rondje, kleur, advies] = punten >= 3 ? ['🔴', '#e0533d', 'Misschien niet gaan: rust of heel rustig losfietsen.']
+    : punten >= 1 ? ['🟠', '#e3a21a', 'Trainen kan, misschien wat rustiger.']
+    : gemeten >= 2 ? ['🟢', '#2fa866', 'Goed om te trainen.']
+    : ['⚪', 'var(--lijn)', 'Te weinig gegevens voor een advies.'];
+  const vak = $('stoplicht');
+  vak.style.borderLeftColor = kleur;
+  const kop = document.createElement('strong');
+  kop.textContent = `${rondje} ${advies}`;
+  vak.replaceChildren(kop, ...lijst.map(([tekst, p]) => {
+    const rij = document.createElement('div');
+    rij.textContent = `${p == null ? '⚪' : ['🟢', '🟠', '🔴'][p]} ${tekst}`;
+    return rij;
+  }), Object.assign(document.createElement('small'), { textContent: 'Voel je je ziek of zijn je benen zwaar? Dan gaat dat voor.' }));
+}
 
 let gegevens = { welzijn: [], ritten: [] };
 
@@ -311,12 +375,13 @@ async function laad() {
   try {
     const nu = dag(new Date());
     const [welzijn, ritten, events] = await Promise.all([
-      api(`wellness?oldest=${dag(terug(7))}&newest=${nu}`),
+      api(`wellness?oldest=${dag(terug(28))}&newest=${nu}`),
       api(`activities?oldest=${dag(terug(30))}&newest=${nu}`),
       api(`events?oldest=${dag(terug(7))}&newest=${dag(terug(-180))}`)
     ]);
     try { localStorage.setItem(NAAM, sleutel); } catch (e) {}
     gegevens = { welzijn, ritten };
+    toonStoplicht(welzijn);
     agenda = events;
     toonSchema();
 
@@ -324,10 +389,8 @@ async function laad() {
     if (w) {
       const v = Math.round(w.ctl - w.atl);
       $('vorm').textContent = (v > 0 ? '+' : '') + v;
-      $('uitleg').textContent = `Fitness ${Math.round(w.ctl)}, vermoeidheid ${Math.round(w.atl)}. ` +
-        (v < -20 ? '🔴 Je bent behoorlijk vermoeid: denk aan rust.' :
-         v < 0 ? '🟠 Je bouwt op: trainen kan, luister naar je benen.' : '🟢 Je bent redelijk fris.');
-      $('vorm').style.color = v < -20 ? '#e0533d' : v < 0 ? '#e3a21a' : '#2fa866';
+      $('uitleg').textContent = `Fitness ${Math.round(w.ctl)}, vermoeidheid ${Math.round(w.atl)}.`;
+      $('vorm').style.color = v < -25 ? '#e0533d' : v < -10 ? '#e3a21a' : '#2fa866';
     } else {
       $('vorm').textContent = '?';
       $('uitleg').textContent = 'Nog geen gegevens over je vorm gevonden.';
