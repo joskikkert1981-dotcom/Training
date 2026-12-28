@@ -39,14 +39,16 @@ li small{display:block;color:var(--zacht)}
 <p id="vorm"></p>
 <p id="uitleg"></p>
 
+<h2>Volgende wedstrijd</h2>
+<p id="volgende"></p>
+<ul id="races"></ul>
+
+<h2>Trainingen ertussen</h2>
+<p>Zet alleen in je kalender wat je echt gaat doen. Ben je moe of ziek, sla dan over.</p>
+<ul id="schema"></ul>
+
 <h2>Laatste ritten</h2>
 <ul id="ritten"></ul>
-
-<h2>Testworkout naar je Garmin</h2>
-<p>40 minuten: 10 min rustig, 4 keer 3 min op 100% met 3 min rust, 6 min uitfietsen.</p>
-<input id="datum" type="date" aria-label="Datum van de workout">
-<button id="stuur">Zet in mijn kalender</button>
-<p id="resultaat" role="status"></p>
 
 <button id="vergeet" class="stil">Sleutel van dit toestel wissen</button>
 </section>
@@ -73,6 +75,81 @@ async function api(pad, opties = {}) {
 const foutTekst = e => e instanceof TypeError
   ? 'Geen verbinding met Intervals.icu. Controleer je internet. Blijft dit, stuur me dan een screenshot.'
   : e.message;
+
+const RACES = [
+  ['2026-12-29','Avondcross Almelo (GOW), 45 min'],
+  ['2027-01-02','Raalte (GOW), 45 min'],
+  ['2027-01-09','Veluwse cross, 55 min'],
+  ['2027-01-16','Veluwse cross, 55 min'],
+  ['2027-01-30','Veluwse cross, 55 min']
+];
+const rustig = m => `- ${m}m 60%`;
+const HERSTEL = ['Herstelrit', '45 min heel rustig', '- 45m 55%'];
+const DUUR = ['Rustige duurrit', '60 min rustig', rustig(60)];
+const OPENERS = ['Openers', '1 uur rustig, 3 sprintjes, opbouw naar 1 min 110%',
+  'Warmup\n- 20m 60%\n\nSprints 3x\n- 10s 170%\n- 4m50s 60%\n\nOpbouw\n- 14m ramp 65-95%\n- 1m 110%\n\nCooldown\n- 10m 55%'];
+const VO2 = ['VO2max 5x3', '5 keer 3 min op 110%, 3 min rust',
+  'Warmup\n- 15m 60%\n\nMain Set 5x\n- 3m 110%\n- 3m 50%\n\nCooldown\n- 10m 55%'];
+const KORT = ['30/30 crossprikkels', '2 blokken van 8 keer 30 sec hard, 30 sec rustig',
+  'Warmup\n- 15m 60%\n\nBlok 1 8x\n- 30s 130%\n- 30s 50%\n\nRust\n- 5m 50%\n\nBlok 2 8x\n- 30s 130%\n- 30s 50%\n\nCooldown\n- 10m 55%'];
+const DREMPEL = ['Drempel 3x10', '3 keer 10 min op 95%, 5 min rust',
+  'Warmup\n- 15m 60%\n\nMain Set 3x\n- 10m 95%\n- 5m 55%\n\nCooldown\n- 10m 55%'];
+const LANG = ['Lange duurrit', '2 uur rustig', rustig(120)];
+const SCHEMA = [
+  ['2026-12-30',HERSTEL],['2027-01-01',OPENERS],['2027-01-05',VO2],['2027-01-07',DUUR],['2027-01-08',OPENERS],
+  ['2027-01-12',KORT],['2027-01-14',DUUR],['2027-01-15',OPENERS],['2027-01-19',DREMPEL],['2027-01-21',VO2],
+  ['2027-01-23',LANG],['2027-01-26',KORT],['2027-01-28',DUUR],['2027-01-29',OPENERS]
+];
+const mooi = d => new Date(d + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' });
+
+function regel(titel, onder) {
+  const li = document.createElement('li');
+  li.textContent = titel;
+  const s = document.createElement('small');
+  s.textContent = onder;
+  li.append(s);
+  return li;
+}
+
+async function zet(datum, [naam, , stappen], knop) {
+  knop.disabled = true;
+  try {
+    const al = await api(`events?oldest=${datum}&newest=${datum}`);
+    if (!al.some(e => e.name === naam)) {
+      await api('events', { method: 'POST', body: JSON.stringify({
+        category: 'WORKOUT', type: 'Ride', name: naam,
+        start_date_local: datum + 'T00:00:00', description: stappen
+      })});
+    }
+    knop.textContent = 'Staat in je kalender';
+  } catch (e) {
+    knop.textContent = 'Mislukt, tik om opnieuw te proberen';
+    knop.disabled = false;
+    $('melding').textContent = foutTekst(e);
+  }
+}
+
+function toonSchema() {
+  const nu = dag(new Date());
+  const komend = RACES.filter(r => r[0] >= nu);
+  if (komend.length) {
+    const [d, naam] = komend[0];
+    const n = Math.round((new Date(d) - new Date(nu)) / 86400000);
+    $('volgende').textContent = `${naam}: ${n === 0 ? 'vandaag!' : n === 1 ? 'morgen' : 'over ' + n + ' dagen'}`;
+  } else {
+    $('volgende').textContent = 'Geen wedstrijden meer in dit schema.';
+  }
+  $('races').replaceChildren(...komend.map(([d, naam]) => regel(naam, mooi(d))));
+  $('schema').replaceChildren(...SCHEMA.filter(x => x[0] >= nu).map(([d, w]) => {
+    const li = regel(`${mooi(d)}: ${w[0]}`, w[1]);
+    const k = document.createElement('button');
+    k.textContent = 'Zet in mijn kalender';
+    k.onclick = () => zet(d, w, k);
+    li.append(k);
+    return li;
+  }));
+}
+toonSchema();
 
 async function laad() {
   $('melding').textContent = '';
@@ -121,28 +198,6 @@ async function laad() {
 }
 
 $('verbind').onclick = () => { sleutel = $('sleutel').value.trim(); if (sleutel) laad(); };
-
-$('datum').value = dag(terug(-1));
-$('datum').min = dag(new Date());
-$('datum').onchange = () => { $('stuur').disabled = false; $('resultaat').textContent = ''; };
-
-$('stuur').onclick = async () => {
-  if (!$('datum').value) return;
-  $('stuur').disabled = true;
-  try {
-    await api('events', { method: 'POST', body: JSON.stringify({
-      category: 'WORKOUT',
-      type: 'Ride',
-      name: 'Testworkout app',
-      start_date_local: $('datum').value + 'T00:00:00',
-      description: 'Warmup\n- 10m 55%\n\nMain Set 4x\n- 3m 100%\n- 3m 55%\n\nCooldown\n- 6m 50%'
-    })});
-    $('resultaat').textContent = 'Staat in je Intervals-kalender. Synchroniseer straks je fietscomputer.';
-  } catch (e) {
-    $('resultaat').textContent = foutTekst(e);
-    $('stuur').disabled = false;
-  }
-};
 
 $('vergeet').onclick = () => {
   try { localStorage.removeItem(NAAM); } catch (e) {}
