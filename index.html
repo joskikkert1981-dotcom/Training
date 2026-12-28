@@ -31,6 +31,16 @@ details[open]>summary.balk::after{content:"▲"}
 li.race{border-left-color:#b23a27;font-weight:700}
 .kaart-hrv{background:var(--vlak);border-left:6px solid var(--lijn);border-radius:10px;padding:12px;color:var(--tekst)}
 [hidden]{display:none}
+h1{color:#fff;font-size:1.6rem;font-weight:900;font-style:italic;text-align:center;padding:22px 12px;border-radius:18px;
+  background:linear-gradient(120deg,#0b3d2e,#14855a 55%,#8bc34a);box-shadow:0 8px 22px rgba(11,61,46,.35)}
+.balk{width:100%;border:0;font-size:1.05rem;font-weight:800;text-align:left;padding:16px;border-radius:14px;margin:12px 0 8px;color:#fff;box-shadow:0 5px 14px rgba(0,0,0,.22)}
+.b1{background:linear-gradient(120deg,#0f172a,#334a75)}
+.b2{background:linear-gradient(120deg,#a8430a,#d96a0b)}
+.b3{background:linear-gradient(120deg,#5b21b6,#9333ea)}
+.b4{background:linear-gradient(120deg,#0c4a8f,#0a7fc2)}
+.b5{background:linear-gradient(120deg,#9f1239,#e11d48)}
+#volgende{text-align:center;padding:14px;border-radius:14px;background:var(--vlak);border:2px solid #d96a0b}
+.balk:active{transform:scale(.98)}
 </style>
 </head>
 <body>
@@ -45,31 +55,31 @@ li.race{border-left-color:#b23a27;font-weight:700}
 
 <section id="app" hidden>
 <details>
-<summary class="balk" style="background:#33453a">Vorm vandaag: <span id="vorm"></span> <span id="bol"></span></summary>
+<summary class="balk b1">Vorm vandaag: <span id="vorm"></span> <span id="bol"></span></summary>
 <p id="uitleg"></p>
 <div id="stoplicht" class="kaart-hrv"></div>
 </details>
 
-<button id="kopieer">Kopieer overzicht voor Claude</button>
+<button id="kopieer" class="balk b2">📋 Kopieer overzicht voor Claude</button>
 <p id="gekopieerd" role="status"></p>
 <textarea id="tekst" rows="8" style="width:100%" hidden></textarea>
 
 <p id="volgende" style="font-size:1.2rem;font-weight:700;color:var(--tekst)"></p>
 
 <details id="tijden">
-<summary class="balk" style="background:#1f6b45">⏱️ Beschikbaarheid (komende 2 weken)</summary>
+<summary class="balk b3">⏱️ Beschikbaarheid (komende 2 weken)</summary>
 <p>Zondag staat standaard op rust, de andere dagen op 1,5 uur. Je keuze blijft op dit toestel bewaard.</p>
 <div id="dagen"></div>
 </details>
 
 <details>
-<summary class="balk" style="background:#1d5f91">📅 Agenda</summary>
+<summary class="balk b4">📅 Agenda</summary>
 <p>Zet alleen in je kalender wat je echt gaat doen. Ben je moe of ziek, sla dan over.</p>
 <ul id="schema"></ul>
 </details>
 
 <details>
-<summary class="balk" style="background:#6b429e">🚴 Laatste ritten</summary>
+<summary class="balk b5">🚴 Laatste ritten</summary>
 <ul id="ritten"></ul>
 </details>
 
