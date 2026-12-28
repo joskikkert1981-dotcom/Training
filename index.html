@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kikkert Cross Coach</title>
+<title>Kikkerts Cross Coach</title>
 <style>
 :root{color-scheme:light;--bg:#eef1ea;--vlak:#fff;--tekst:#1d2b22;--zacht:#56665b;--lijn:#cbd3c6;--actie:#1f6b45;--op:#fff;--fout:#a3361f}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#131a15;--vlak:#1d2720;--tekst:#e7eee8;--zacht:#a3b3a7;--lijn:#35453a;--actie:#7fd1a2;--op:#0f2418;--fout:#ff9b85}}
@@ -16,7 +16,7 @@ input{background:var(--vlak);color:var(--tekst);border:1px solid var(--lijn)}
 button{background:var(--actie);color:var(--op);border:0;font-weight:600}
 button.stil{background:none;color:var(--zacht);border:1px solid var(--lijn);font-weight:400}
 button:disabled{opacity:.5}
-#vorm{font-size:4rem;font-weight:800;line-height:1.1;margin:0}
+#vorm{font-size:1.3rem}
 ul{list-style:none;padding:0;margin:0}
 li{padding:10px 0;border-bottom:1px solid var(--lijn)}
 li small{display:block;color:var(--zacht)}
@@ -34,7 +34,7 @@ li.race{border-left-color:#b23a27;font-weight:700}
 </style>
 </head>
 <body>
-<h1>🐸 Kikkert Cross Coach</h1>
+<h1>🐸 Kikkerts Cross Coach</h1>
 
 <section id="login">
 <p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard.</p>
@@ -44,10 +44,11 @@ li.race{border-left-color:#b23a27;font-weight:700}
 <p id="melding" class="melding" role="status"></p>
 
 <section id="app" hidden>
-<p>Je vorm vandaag</p>
-<p id="vorm"></p>
+<details>
+<summary class="balk" style="background:#33453a">Vorm vandaag: <span id="vorm"></span> <span id="bol"></span></summary>
 <p id="uitleg"></p>
 <div id="stoplicht" class="kaart-hrv"></div>
+</details>
 
 <button id="kopieer">Kopieer overzicht voor Claude</button>
 <p id="gekopieerd" role="status"></p>
@@ -323,6 +324,7 @@ function toonStoplicht(welzijn) {
     : ['⚪', 'var(--lijn)', 'Te weinig gegevens voor een advies.'];
   const vak = $('stoplicht');
   vak.style.borderLeftColor = kleur;
+  $('bol').textContent = rondje;
   const kop = document.createElement('strong');
   kop.textContent = `${rondje} ${advies}`;
   vak.replaceChildren(kop, ...lijst.map(([tekst, p]) => {
@@ -390,7 +392,6 @@ async function laad() {
       const v = Math.round(w.ctl - w.atl);
       $('vorm').textContent = (v > 0 ? '+' : '') + v;
       $('uitleg').textContent = `Fitness ${Math.round(w.ctl)}, vermoeidheid ${Math.round(w.atl)}.`;
-      $('vorm').style.color = v < -25 ? '#e0533d' : v < -10 ? '#e3a21a' : '#2fa866';
     } else {
       $('vorm').textContent = '?';
       $('uitleg').textContent = 'Nog geen gegevens over je vorm gevonden.';
