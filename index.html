@@ -25,6 +25,9 @@ li.kaart{background:var(--vlak);border:0;border-left:6px solid;border-radius:10p
 summary{padding:12px 0;font-weight:700}
 .dagrij{display:flex;justify-content:space-between;align-items:center;padding:4px 0}
 select{font:inherit;padding:8px;border-radius:8px;background:var(--vlak);color:var(--tekst);border:1px solid var(--lijn)}
+.balk{display:block;color:#fff;font-size:1.05rem;font-weight:700;padding:12px;border-radius:8px;margin:20px 0 8px;cursor:pointer}
+summary.balk::after{content:"▼";float:right}
+details[open]>summary.balk::after{content:"▲"}
 [hidden]{display:none}
 </style>
 </head>
@@ -47,21 +50,23 @@ select{font:inherit;padding:8px;border-radius:8px;background:var(--vlak);color:v
 <p id="gekopieerd" role="status"></p>
 <textarea id="tekst" rows="8" style="width:100%" hidden></textarea>
 
-<h2>🏁 Volgende wedstrijd</h2>
+<h2 class="balk" style="background:#b23a27">🏁 Volgende wedstrijd</h2>
 <p id="volgende" style="font-size:1.2rem;font-weight:700;color:var(--tekst)"></p>
 <ul id="races"></ul>
 
 <details id="tijden">
-<summary>⏱️ Wanneer kun je? (komende 2 weken)</summary>
+<summary class="balk" style="background:#1f6b45">⏱️ Beschikbaarheid (komende 2 weken)</summary>
 <p>Zondag staat standaard op rust, de andere dagen op 1,5 uur. Je keuze blijft op dit toestel bewaard.</p>
 <div id="dagen"></div>
 </details>
 
-<h2>📅 Trainingen ertussen</h2>
+<details>
+<summary class="balk" style="background:#1d5f91">📅 Trainingen ertussen</summary>
 <p>Zet alleen in je kalender wat je echt gaat doen. Ben je moe of ziek, sla dan over.</p>
 <ul id="schema"></ul>
+</details>
 
-<h2>🚴 Laatste ritten</h2>
+<h2 class="balk" style="background:#6b429e">🚴 Laatste ritten</h2>
 <ul id="ritten"></ul>
 
 <button id="vergeet" class="stil">Sleutel van dit toestel wissen</button>
