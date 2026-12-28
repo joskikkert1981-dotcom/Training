@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rust of trainen</title>
+<style>
+:root{color-scheme:light;--bg:#eef1ea;--vlak:#fff;--tekst:#1d2b22;--zacht:#56665b;--lijn:#cbd3c6;--actie:#1f6b45;--op:#fff;--fout:#a3361f}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#131a15;--vlak:#1d2720;--tekst:#e7eee8;--zacht:#a3b3a7;--lijn:#35453a;--actie:#7fd1a2;--op:#0f2418;--fout:#ff9b85}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tekst);font:16px/1.5 system-ui,sans-serif;padding:20px 16px 40px;max-width:520px;margin:auto}
+h1{font-size:1.7rem;margin:0 0 12px}h2{font-size:1.1rem;margin:28px 0 8px}
+p{margin:6px 0;color:var(--zacht)}
+input,button{font:inherit;width:100%;padding:12px;border-radius:8px;margin-top:8px}
+input{background:var(--vlak);color:var(--tekst);border:1px solid var(--lijn)}
+button{background:var(--actie);color:var(--op);border:0;font-weight:600}
+button.stil{background:none;color:var(--zacht);border:1px solid var(--lijn);font-weight:400}
+button:disabled{opacity:.5}
+#vorm{font-size:4rem;font-weight:800;line-height:1.1;margin:0}
+ul{list-style:none;padding:0;margin:0}
+li{padding:10px 0;border-bottom:1px solid var(--lijn)}
+li small{display:block;color:var(--zacht)}
+.melding{color:var(--fout)}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>Rust of trainen</h1>
+
+<section id="login">
+<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard.</p>
+<input id="sleutel" type="password" autocomplete="off" placeholder="API-sleutel">
+<button id="verbind">Verbinden</button>
+</section>
+<p id="melding" class="melding" role="status"></p>
+
+<section id="app" hidden>
+<p>Je vorm vandaag</p>
+<p id="vorm"></p>
+<p id="uitleg"></p>
+
+<h2>Laatste ritten</h2>
+<ul id="ritten"></ul>
+
+<h2>Testworkout naar je Garmin</h2>
+<p>40 minuten: 10 min rustig, 4 keer 3 min op 100% met 3 min rust, 6 min uitfietsen.</p>
+<input id="datum" type="date" aria-label="Datum van de workout">
+<button id="stuur">Zet in mijn kalender</button>
+<p id="resultaat" role="status"></p>
+
+<button id="vergeet" class="stil">Sleutel van dit toestel wissen</button>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const NAAM = 'icu_sleutel';
+let sleutel = '';
+try { sleutel = localStorage.getItem(NAAM) || ''; } catch (e) {}
+
+const dag = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const terug = n => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
+
+async function api(pad, opties = {}) {
+  const r = await fetch('https://intervals.icu/api/v1/athlete/0/' + pad, {
+    ...opties,
+    headers: { Authorization: 'Basic ' + btoa('API_KEY:' + sleutel), 'Content-Type': 'application/json' }
+  });
+  if (r.status === 401 || r.status === 403) throw new Error('De sleutel wordt niet geaccepteerd. Kopieer hem opnieuw.');
+  if (!r.ok) throw new Error('Intervals.icu gaf foutcode ' + r.status + '.');
+  return r.json();
+}
+
+const foutTekst = e => e instanceof TypeError
+  ? 'Geen verbinding met Intervals.icu. Controleer je internet. Blijft dit, stuur me dan een screenshot.'
+  : e.message;
+
+async function laad() {
+  $('melding').textContent = '';
+  $('verbind').disabled = true;
+  try {
+    const nu = dag(new Date());
+    const [welzijn, ritten] = await Promise.all([
+      api(`wellness?oldest=${dag(terug(7))}&newest=${nu}`),
+      api(`activities?oldest=${dag(terug(30))}&newest=${nu}`)
+    ]);
+    try { localStorage.setItem(NAAM, sleutel); } catch (e) {}
+
+    const w = welzijn.filter(x => x.ctl != null && x.atl != null).pop();
+    if (w) {
+      const v = Math.round(w.ctl - w.atl);
+      $('vorm').textContent = (v > 0 ? '+' : '') + v;
+      $('uitleg').textContent = `Fitness ${Math.round(w.ctl)}, vermoeidheid ${Math.round(w.atl)}. ` +
+        (v < -20 ? 'Je bent behoorlijk vermoeid: denk aan rust.' :
+         v < 0 ? 'Je bouwt op: trainen kan, luister naar je benen.' : 'Je bent redelijk fris.');
+    } else {
+      $('vorm').textContent = '?';
+      $('uitleg').textContent = 'Nog geen gegevens over je vorm gevonden.';
+    }
+
+    $('ritten').textContent = '';
+    ritten.slice(0, 5).forEach(a => {
+      const li = document.createElement('li');
+      li.textContent = a.name || 'Activiteit';
+      const s = document.createElement('small');
+      s.textContent = [
+        new Date(a.start_date_local).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }),
+        a.moving_time ? Math.round(a.moving_time / 60) + ' min' : '',
+        a.icu_training_load ? 'belasting ' + a.icu_training_load : ''
+      ].filter(Boolean).join(', ');
+      li.append(s);
+      $('ritten').append(li);
+    });
+    if (!ritten.length) $('ritten').textContent = 'Geen activiteiten in de laatste 30 dagen.';
+
+    $('login').hidden = true;
+    $('app').hidden = false;
+  } catch (e) {
+    $('melding').textContent = foutTekst(e);
+  }
+  $('verbind').disabled = false;
+}
+
+$('verbind').onclick = () => { sleutel = $('sleutel').value.trim(); if (sleutel) laad(); };
+
+$('datum').value = dag(terug(-1));
+$('datum').min = dag(new Date());
+$('datum').onchange = () => { $('stuur').disabled = false; $('resultaat').textContent = ''; };
+
+$('stuur').onclick = async () => {
+  if (!$('datum').value) return;
+  $('stuur').disabled = true;
+  try {
+    await api('events', { method: 'POST', body: JSON.stringify({
+      category: 'WORKOUT',
+      type: 'Ride',
+      name: 'Testworkout app',
+      start_date_local: $('datum').value + 'T00:00:00',
+      description: 'Warmup\n- 10m 55%\n\nMain Set 4x\n- 3m 100%\n- 3m 55%\n\nCooldown\n- 6m 50%'
+    })});
+    $('resultaat').textContent = 'Staat in je Intervals-kalender. Synchroniseer straks je fietscomputer.';
+  } catch (e) {
+    $('resultaat').textContent = foutTekst(e);
+    $('stuur').disabled = false;
+  }
+};
+
+$('vergeet').onclick = () => {
+  try { localStorage.removeItem(NAAM); } catch (e) {}
+  location.reload();
+};
+
+if (sleutel) laad();
+</script>
+</body>
+</html>
