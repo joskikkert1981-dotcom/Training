@@ -64,7 +64,7 @@ h1{background:none;box-shadow:none;color:var(--tekst);text-align:left;padding:0;
 <h1>🐸 Kikkerts Cross Coach</h1>
 
 <section id="login">
-<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 18</b></p>
+<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 19</b></p>
 <input id="sleutel" type="password" autocomplete="off" placeholder="API-sleutel">
 <button id="verbind">Verbinden</button>
 </section>
@@ -123,7 +123,7 @@ async function api(pad, opties = {}) {
 }
 
 const foutTekst = e => e instanceof TypeError
-  ? 'Er ging iets mis: ' + e.message + ' (versie 18). Stuur me een screenshot.'
+  ? 'Er ging iets mis: ' + e.message + ' (versie 19). Stuur me een screenshot.'
   : e.message;
 
 const RACES = [
@@ -554,6 +554,109 @@ const basisSchema = toonSchema, basisLicht = toonStoplicht;
 toonSchema = () => { basisSchema(); toonHome(); };
 toonStoplicht = w => { basisLicht(w); toonMeter(); };
 toonSchema(); toonMeter();
+</script>
+<style>
+body{background:var(--bg);padding-top:16px}
+h1{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+h1 b{display:block;font-size:1.7rem;line-height:1;color:var(--tekst)}h1 i{display:block;font-style:normal;font-size:.75rem;letter-spacing:.28em;color:var(--zacht)}
+h1 button{width:48px;height:48px;margin:0 0 0 auto;padding:0;border-radius:50%;background:var(--vlak);color:var(--tekst);border:1px solid var(--lijn)}
+body:has(#app[hidden]) :is(#nav2,h1 button){display:none}
+#nav,#hero,#kopieer{display:none}
+.kop{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.kop img{width:52px;height:52px;border-radius:50%}
+.meterkaart{text-align:center}.meterkaart small.label{display:block;text-align:left;letter-spacing:.15em;color:var(--zacht)}
+.meterkaart #vorm{font-size:3.6rem;font-weight:900;line-height:1.1;text-align:left;margin:0}
+.meterkaart svg{width:230px;margin:-10px auto 0}
+.meterkaart summary{color:var(--zacht);font-size:.9rem}.meterkaart details{text-align:left}
+.rij{background:var(--vlak);border-radius:18px;padding:12px;margin:10px 0;box-shadow:0 4px 14px rgba(0,0,0,.07)}
+.rij>summary,.rij>summary.balk{display:flex;align-items:center;gap:12px;background:none;box-shadow:none;color:var(--tekst);padding:0;margin:0;list-style:none}
+.rij>summary::after,.rij>summary.balk::after{content:"›";margin-left:auto;font-size:1.8rem;color:var(--zacht);float:none}
+.rij[open]>summary::after{content:"⌄"}
+.ico{width:48px;height:48px;border-radius:13px;background:#dcf5b8;display:grid;place-items:center;font-size:1.5rem}
+.rij small{display:block;font-weight:400;color:var(--zacht)}
+#nav2,#menu{position:fixed;left:0;right:0;bottom:0;background:var(--vlak);border-top:1px solid var(--lijn)}
+#nav2{display:flex;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+#nav2 button,#menu button{margin:0;background:none;color:var(--tekst)}
+#nav2 button{font-size:.75rem;padding:6px 0}
+#menu{bottom:64px;padding:8px;border-radius:18px 18px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.25);z-index:2}
+#menu button{text-align:left}
+</style>
+<script>
+(() => {
+const h1 = document.querySelector('h1');
+h1.innerHTML = '<svg width="54" height="54" viewBox="0 0 54 54"><circle cx="27" cy="27" r="27" fill="#0b5134"/><path d="M17 40L22 14h7l-2 10 11-10h8L32 27l7 13h-8l-5-10-1.5 10z" fill="#fff"/><path d="M8 24l12-4-1 4zM10 31l8-3-1 4z" fill="#a6e34a"/></svg><span><b>Kikkerts</b><i>CROSS COACH</i></span>';
+const menu = el('div'); menu.id = 'menu'; menu.hidden = true;
+const knopMenu = el('button', '', '☰'); h1.append(knopMenu);
+const wissel = () => menu.hidden = !menu.hidden;
+knopMenu.onclick = wissel;
+
+const kop = el('div', 'kop'), tekst = el('div'), datum = el('small');
+datum.textContent = new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
+groet.style.cssText = 'font-size:1.35rem;font-weight:800;color:var(--tekst);margin:2px 0';
+tekst.append(datum, groet);
+const foto = el('img'); foto.src = getComputedStyle(hero).backgroundImage.slice(5, -2); foto.alt = ''; foto.style.objectFit = 'cover'; foto.style.objectPosition = 'top';
+kop.append(tekst, foto);
+
+const kaart = el('div', 'tegel meterkaart'), status = el('p');
+const details = vormBlok, som = details.querySelector('summary'), bol = $('bol'), vorm = $('vorm');
+kaart.append(el('small', 'label', 'VORM VANDAAG'), vorm, meter, status, details);
+som.className = ''; som.removeAttribute('style'); som.replaceChildren('Bekijk details ', bol);
+meter.className = '';
+
+function rij(blok, icoon, titel) {
+  const s = blok.querySelector('summary') || blok.appendChild(el('summary'));
+  const t = el('span', '', titel), onder = el('small');
+  t.append(onder);
+  s.className = ''; s.removeAttribute('style'); s.replaceChildren(el('span', 'ico', icoon), t);
+  blok.className = 'rij'; blok.open = false;
+  return onder;
+}
+const races = el('details'), raceLijst = el('ul'), ritten = el('details');
+const raceOnder = rij(races, '🏆', 'Mijn wedstrijden'); races.append(raceLijst);
+const ritOnder = rij(ritten, '🚲', 'Mijn ritten'); ritten.append($('ritten'));
+const tijden = $('tijden');
+rij(tijden, '🌙', 'Beschikbaarheid').textContent = 'Komende 2 weken instellen';
+tabs[0].prepend(kop, kaart, races, ritten, tijden);
+
+const ga = (tab, open) => {
+  menu.hidden = true;
+  nav.children[tab].click();
+  if (open) { open.open = true; open.scrollIntoView(); }
+};
+const acties = {
+  home: ['🏠 Home', () => ga(0)], agenda: ['📅 Agenda', () => ga(1)],
+  tijd: ['⏱️ Beschikbaarheid', () => ga(0, tijden)]
+};
+const knop = ([naam, doe]) => { const b = el('button', '', naam); b.onclick = doe; return b; };
+menu.append(...[acties.home, acties.agenda, acties.tijd,
+  ['🏆 Mijn wedstrijden', () => ga(0, races)], ['🚲 Mijn ritten', () => ga(0, ritten)],
+  ['📋 Kopieer overzicht voor Claude', () => { ga(0); $('kopieer').click(); $('gekopieerd').scrollIntoView(); }],
+  ['🔄 Vernieuwen', () => location.reload()], ['🔑 Sleutel wissen', () => $('vergeet').click()]].map(knop));
+const onder = el('div'); onder.id = 'nav2';
+onder.append(knop(['☰ Menu', wissel]), knop(acties.home), knop(acties.agenda), knop(acties.tijd));
+$('vergeet').hidden = true;
+document.body.append(menu, onder);
+
+toonMeter = () => {
+  const w = gegevens.welzijn.filter(x => x.ctl != null && x.atl != null).pop();
+  const v = w ? Math.round(w.ctl - w.atl) : 0;
+  const hoek = (Math.max(-30, Math.min(20, v)) + 30) / 50 * 180 - 90;
+  meter.innerHTML = `<svg viewBox="0 0 120 72" fill="none"><defs><linearGradient id="g"><stop stop-color="#dde3dd"/><stop offset=".55" stop-color="#a6e34a"/><stop offset="1" stop-color="#0b7a3e"/></linearGradient></defs><path d="M12 62A48 48 0 0 1 108 62" stroke="url(#g)" stroke-width="11" stroke-linecap="round"/><g transform="rotate(${hoek} 60 62)"><path d="M60 62V24" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="14" r="5" fill="#a6e34a" stroke="#fff" stroke-width="2"/></g><circle cx="60" cy="62" r="5" fill="currentColor"/></svg>`;
+  const s = signalen(gegevens.welzijn), punten = s.reduce((t, x) => t + (x[1] || 0), 0);
+  status.textContent = s.filter(x => x[1] != null).length < 2 ? 'Onbekend • te weinig gegevens'
+    : punten >= 3 ? '🔴 Rust • misschien niet gaan' : punten ? '🟠 Let op • doe rustig aan' : '🟢 Goed • klaar om te knallen';
+};
+const lijsten = () => {
+  const nu = dag(new Date()), komend = wedstrijden().filter(r => r[0] >= nu);
+  raceOnder.textContent = komend.length + ' gepland';
+  raceLijst.replaceChildren(...komend.map(([d, n]) => regel(n, mooi(d))));
+  const a = gegevens.ritten[0];
+  ritOnder.textContent = a ? `Laatste: ${mooi(a.start_date_local.slice(0, 10))} • ${Math.round((a.moving_time || 0) / 60)} min` : 'Nog geen ritten';
+};
+const vorigHome = toonHome;
+toonHome = () => { vorigHome(); lijsten(); };
+toonSchema(); toonMeter();
+})();
 </script>
 </body>
 </html>
