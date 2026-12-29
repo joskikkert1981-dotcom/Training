@@ -64,7 +64,7 @@ h1{background:none;box-shadow:none;color:var(--tekst);text-align:left;padding:0;
 <h1>🐸 Kikkerts Cross Coach</h1>
 
 <section id="login">
-<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard.</p>
+<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 18</b></p>
 <input id="sleutel" type="password" autocomplete="off" placeholder="API-sleutel">
 <button id="verbind">Verbinden</button>
 </section>
@@ -123,7 +123,7 @@ async function api(pad, opties = {}) {
 }
 
 const foutTekst = e => e instanceof TypeError
-  ? 'Geen verbinding met Intervals.icu. Controleer je internet. Blijft dit, stuur me dan een screenshot.'
+  ? 'Er ging iets mis: ' + e.message + ' (versie 18). Stuur me een screenshot.'
   : e.message;
 
 const RACES = [
