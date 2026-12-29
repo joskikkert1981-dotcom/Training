@@ -64,7 +64,7 @@ h1{background:none;box-shadow:none;color:var(--tekst);text-align:left;padding:0;
 <h1>🐸 Kikkerts Cross Coach</h1>
 
 <section id="login">
-<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 20</b></p>
+<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 21</b></p>
 <input id="sleutel" type="password" autocomplete="off" placeholder="API-sleutel">
 <button id="verbind">Verbinden</button>
 </section>
@@ -123,7 +123,7 @@ async function api(pad, opties = {}) {
 }
 
 const foutTekst = e => e instanceof TypeError
-  ? 'Er ging iets mis: ' + e.message + ' (versie 20). Stuur me een screenshot.'
+  ? 'Er ging iets mis: ' + e.message + ' (versie 21). Stuur me een screenshot.'
   : e.message;
 
 const RACES = [
@@ -697,5 +697,61 @@ toonSchema(); toonMeter();
 .kop .meterkaart{margin:0;padding:10px}.meterkaart small.label{font-size:.7rem;letter-spacing:.08em}
 .meterkaart #vorm{font-size:2.4rem;text-align:center}.meterkaart svg{width:100%;margin:-6px 0 0}.meterkaart p{font-size:.8rem;margin:4px 0 0}
 #nav2 button{font-size:.9rem}
-</style></body>
+</style><style>
+.groetrij{display:flex;align-items:center;gap:8px;margin:0 0 10px}.groetrij img{width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:top}
+.groetrij p{margin:0!important;font-size:1.15rem!important}.groetrij small{margin-left:auto;color:var(--zacht)}
+.vormbalk{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;cursor:pointer}
+.vormbalk .label{display:block;font-weight:700;color:var(--zacht)}
+.vormbalk #vorm{font-size:3.2rem;font-weight:900;line-height:1.1;margin:0}.vormbalk p{margin:0;font-size:.85rem}
+.vormbalk svg{width:100%;margin:0}
+.vormbalk .meer{grid-column:1/-1}.vormbalk #uitleg,.vormbalk #stoplicht{text-align:left}
+.alleenW li:not(.race),.alleenT li.race{display:none}
+#menu{max-height:70vh;overflow:auto}#menu button{padding:10px 12px}
+</style>
+<script>
+(() => {
+const rijGroet = el('div', 'groetrij'), foto = document.querySelector('.kop img'), kop = document.querySelector('.kop');
+const datum = el('small', '', new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }));
+foto.removeAttribute('style');
+rijGroet.append(foto, groet, datum);
+const kaart = document.querySelector('.meterkaart'), details = $('stoplicht').closest('details'), status = kaart.querySelector('p');
+const links = el('div'), meer = el('div', 'meer');
+links.append(el('span', 'label', '⚡ Vorm vandaag'), $('vorm'), status);
+meer.hidden = true;
+meer.append($('uitleg'), $('stoplicht'));
+kaart.className = 'tegel meterkaart vormbalk';
+kaart.replaceChildren(links, meter, meer);
+kaart.onclick = () => meer.hidden = !meer.hidden;
+kop.replaceWith(rijGroet, kaart);
+const bol = $('bol'); bol.hidden = true; meer.append(bol);
+details.remove();
+
+const schema = $('schema'), agendaBlok = schema.closest('details'), tijden = $('tijden');
+const doelen = document.querySelector('input[type=date]').closest('details');
+const menu = $('menu'), nav2 = $('nav2');
+const ga = (blok, filter = '') => {
+  menu.hidden = true;
+  nav.children[0].click();
+  schema.className = filter;
+  if (!blok) return scrollTo(0, 0);
+  blok.open = true;
+  blok.scrollIntoView();
+};
+const knop = (naam, doe) => { const b = el('button', '', naam); b.onclick = doe; return b; };
+menu.replaceChildren(
+  knop('🏠 Home', () => ga()),
+  knop('⚡ Mijn vorm', () => { ga(); meer.hidden = false; }),
+  knop('📅 Agenda', () => ga(agendaBlok)),
+  knop('🏁 Wedstrijden', () => ga(agendaBlok, 'alleenW')),
+  knop('🚴 Trainingen', () => ga(agendaBlok, 'alleenT')),
+  knop('⏱️ Beschikbaarheid', () => ga(tijden)),
+  knop('🎯 Doelen toevoegen', () => ga(doelen)),
+  knop('📋 Kopieer overzicht voor Claude', () => { ga(); $('kopieer').click(); $('gekopieerd').scrollIntoView(); }),
+  knop('🔄 Vernieuwen', () => location.reload()),
+  knop('🔑 Sleutel wissen', () => $('vergeet').click()));
+nav2.replaceChildren(knop('🏠 Home', () => { agendaBlok.open = tijden.open = doelen.open = false; ga(); }),
+  knop('📅 Agenda', () => ga(agendaBlok)), knop('⏱️ Beschikbaarheid', () => ga(tijden)));
+})();
+</script>
+</body>
 </html>
