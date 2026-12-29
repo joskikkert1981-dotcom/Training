@@ -64,7 +64,7 @@ h1{background:none;box-shadow:none;color:var(--tekst);text-align:left;padding:0;
 <h1>🐸 Kikkerts Cross Coach</h1>
 
 <section id="login">
-<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 19</b></p>
+<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 20</b></p>
 <input id="sleutel" type="password" autocomplete="off" placeholder="API-sleutel">
 <button id="verbind">Verbinden</button>
 </section>
@@ -123,7 +123,7 @@ async function api(pad, opties = {}) {
 }
 
 const foutTekst = e => e instanceof TypeError
-  ? 'Er ging iets mis: ' + e.message + ' (versie 19). Stuur me een screenshot.'
+  ? 'Er ging iets mis: ' + e.message + ' (versie 20). Stuur me een screenshot.'
   : e.message;
 
 const RACES = [
@@ -593,13 +593,15 @@ knopMenu.onclick = wissel;
 const kop = el('div', 'kop'), tekst = el('div'), datum = el('small');
 datum.textContent = new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
 groet.style.cssText = 'font-size:1.35rem;font-weight:800;color:var(--tekst);margin:2px 0';
-tekst.append(datum, groet);
 const foto = el('img'); foto.src = getComputedStyle(hero).backgroundImage.slice(5, -2); foto.alt = ''; foto.style.objectFit = 'cover'; foto.style.objectPosition = 'top';
-kop.append(tekst, foto);
+foto.style.marginTop = '10px';
+tekst.append(groet, datum, foto);
+datum.style.display = 'block';
 
 const kaart = el('div', 'tegel meterkaart'), status = el('p');
 const details = vormBlok, som = details.querySelector('summary'), bol = $('bol'), vorm = $('vorm');
-kaart.append(el('small', 'label', 'VORM VANDAAG'), vorm, meter, status, details);
+kaart.append(el('small', 'label', 'VORM VANDAAG'), vorm, meter, status);
+kop.append(tekst, kaart);
 som.className = ''; som.removeAttribute('style'); som.replaceChildren('Bekijk details ', bol);
 meter.className = '';
 
@@ -611,12 +613,32 @@ function rij(blok, icoon, titel) {
   blok.className = 'rij'; blok.open = false;
   return onder;
 }
-const races = el('details'), raceLijst = el('ul'), ritten = el('details');
-const raceOnder = rij(races, '🏆', 'Mijn wedstrijden'); races.append(raceLijst);
-const ritOnder = rij(ritten, '🚲', 'Mijn ritten'); ritten.append($('ritten'));
+details.className = 'rij'; som.textContent = 'Bekijk je cijfers '; som.append(bol);
+const agendaBlok = el('details'), doelen = el('details');
+const agendaOnder = rij(agendaBlok, '📅', 'Agenda');
+agendaBlok.append($('schema'));
 const tijden = $('tijden');
 rij(tijden, '🌙', 'Beschikbaarheid').textContent = 'Komende 2 weken instellen';
-tabs[0].prepend(kop, kaart, races, ritten, tijden);
+rij(doelen, '🎯', 'Doelen toevoegen').textContent = 'Zet je eigen wedstrijden erin';
+const naam = el('input'), wanneer = el('input'), soort = el('select'), bewaar = el('button', '', 'Toevoegen'), melding = el('p'), mijn = el('ul');
+naam.placeholder = 'Naam van de wedstrijd';
+wanneer.type = 'date'; wanneer.min = dag(new Date()); wanneer.max = dag(terug(-180));
+[['RACE_A', 'A: hoofddoel'], ['RACE_B', 'B: belangrijk'], ['RACE_C', 'C: trainingswedstrijd']].forEach(([w, n]) => soort.add(new Option(n, w)));
+soort.style.cssText = 'width:100%;margin-top:8px';
+doelen.append(naam, wanneer, soort, bewaar, melding, mijn);
+bewaar.onclick = async () => {
+  if (!naam.value.trim() || !wanneer.value) return melding.textContent = 'Vul een naam en datum in.';
+  bewaar.disabled = true;
+  try {
+    const nieuw = await api('events', { method: 'POST', body: JSON.stringify({ category: soort.value, type: 'Ride', name: naam.value.trim(), start_date_local: wanneer.value + 'T00:00:00' }) });
+    agenda.push(nieuw);
+    naam.value = wanneer.value = '';
+    melding.textContent = '✅ Toegevoegd, je agenda is aangepast.';
+    toonSchema();
+  } catch (e) { melding.textContent = foutTekst(e); }
+  bewaar.disabled = false;
+};
+tabs[0].prepend(kop, details, agendaBlok, tijden, doelen);
 
 const ga = (tab, open) => {
   menu.hidden = true;
@@ -624,16 +646,16 @@ const ga = (tab, open) => {
   if (open) { open.open = true; open.scrollIntoView(); }
 };
 const acties = {
-  home: ['🏠 Home', () => ga(0)], agenda: ['📅 Agenda', () => ga(1)],
+  home: ['🏠 Home', () => ga(0)], agenda: ['📅 Agenda', () => ga(0, agendaBlok)],
   tijd: ['⏱️ Beschikbaarheid', () => ga(0, tijden)]
 };
 const knop = ([naam, doe]) => { const b = el('button', '', naam); b.onclick = doe; return b; };
-menu.append(...[acties.home, acties.agenda, acties.tijd,
-  ['🏆 Mijn wedstrijden', () => ga(0, races)], ['🚲 Mijn ritten', () => ga(0, ritten)],
+menu.append(...[acties.agenda, acties.tijd,
+  ['🎯 Doelen toevoegen', () => ga(0, doelen)],
   ['📋 Kopieer overzicht voor Claude', () => { ga(0); $('kopieer').click(); $('gekopieerd').scrollIntoView(); }],
   ['🔄 Vernieuwen', () => location.reload()], ['🔑 Sleutel wissen', () => $('vergeet').click()]].map(knop));
 const onder = el('div'); onder.id = 'nav2';
-onder.append(knop(['☰ Menu', wissel]), knop(acties.home), knop(acties.agenda), knop(acties.tijd));
+onder.append(knop(acties.agenda), knop(acties.tijd));
 $('vergeet').hidden = true;
 document.body.append(menu, onder);
 
@@ -648,15 +670,32 @@ toonMeter = () => {
 };
 const lijsten = () => {
   const nu = dag(new Date()), komend = wedstrijden().filter(r => r[0] >= nu);
-  raceOnder.textContent = komend.length + ' gepland';
-  raceLijst.replaceChildren(...komend.map(([d, n]) => regel(n, mooi(d))));
-  const a = gegevens.ritten[0];
-  ritOnder.textContent = a ? `Laatste: ${mooi(a.start_date_local.slice(0, 10))} • ${Math.round((a.moving_time || 0) / 60)} min` : 'Nog geen ritten';
+  agendaOnder.textContent = komend.length + ' wedstrijden met trainingen';
+  mijn.replaceChildren(...agenda.filter(e => String(e.category).startsWith('RACE') && e.start_date_local.slice(0, 10) >= nu).map(e => {
+    const li = regel(e.name, mooi(e.start_date_local.slice(0, 10)));
+    const weg = el('button', 'stil', 'Verwijderen');
+    weg.onclick = async () => {
+      if (weg.textContent !== 'Zeker weten? Tik nog eens') return weg.textContent = 'Zeker weten? Tik nog eens';
+      try {
+        const r = await fetch('https://intervals.icu/api/v1/athlete/0/events/' + e.id, { method: 'DELETE', headers: { Authorization: 'Basic ' + btoa('API_KEY:' + sleutel) } });
+        if (!r.ok) throw new Error('Verwijderen lukte niet (' + r.status + ').');
+        agenda = agenda.filter(x => x !== e);
+        toonSchema();
+      } catch (x) { melding.textContent = foutTekst(x); }
+    };
+    li.append(weg);
+    return li;
+  }));
 };
 const vorigHome = toonHome;
 toonHome = () => { vorigHome(); lijsten(); };
 toonSchema(); toonMeter();
 })();
 </script>
-</body>
+<style>
+.kop{align-items:stretch}.kop>div{flex:1;min-width:0}
+.kop .meterkaart{margin:0;padding:10px}.meterkaart small.label{font-size:.7rem;letter-spacing:.08em}
+.meterkaart #vorm{font-size:2.4rem;text-align:center}.meterkaart svg{width:100%;margin:-6px 0 0}.meterkaart p{font-size:.8rem;margin:4px 0 0}
+#nav2 button{font-size:.9rem}
+</style></body>
 </html>
