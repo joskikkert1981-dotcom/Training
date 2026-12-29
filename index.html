@@ -57,7 +57,7 @@ h1{background:none;box-shadow:none;color:var(--tekst);text-align:left;padding:0;
 #nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--vlak);border-top:1px solid var(--lijn);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 #nav button{margin:0;padding:6px 0;background:none;color:var(--zacht);font-size:.75rem}
 #nav button.aan{color:var(--tekst);box-shadow:inset 0 -4px #a6e34a}
-.tab>details>summary{display:none}
+.tab~.tab>details>summary{display:none}
 </style>
 </head>
 <body>
@@ -514,7 +514,7 @@ tabs[1].append($('schema').closest('details'));
 tabs[2].append($('ritten').closest('details'), $('vergeet'));
 tabs[3].append($('tijden'));
 [1, 2, 3].forEach(i => tabs[i].querySelector('details').open = true);
-$('volgende').remove();
+$('volgende').hidden = true;
 document.body.append(nav);
 nav.children[0].click();
 
