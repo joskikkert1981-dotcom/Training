@@ -64,7 +64,7 @@ h1{background:none;box-shadow:none;color:var(--tekst);text-align:left;padding:0;
 <h1>🐸 Kikkerts Cross Coach</h1>
 
 <section id="login">
-<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 22</b></p>
+<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 23</b></p>
 <input id="sleutel" type="password" autocomplete="off" placeholder="API-sleutel">
 <button id="verbind">Verbinden</button>
 </section>
@@ -123,7 +123,7 @@ async function api(pad, opties = {}) {
 }
 
 const foutTekst = e => e instanceof TypeError
-  ? 'Er ging iets mis: ' + e.message + ' (versie 22). Stuur me een screenshot.'
+  ? 'Er ging iets mis: ' + e.message + ' (versie 23). Stuur me een screenshot.'
   : e.message;
 
 const RACES = [
@@ -523,10 +523,11 @@ function toonHome() {
   const r = wedstrijden().find(x => x[0] >= nu);
   const n = r ? Math.round((Date.parse(r[0]) - Date.parse(nu)) / 864e5) : 0;
   heroTekst.replaceChildren(el('small', '', r ? (n === 0 ? 'VANDAAG' : n === 1 ? 'MORGEN' : `OVER ${n} DAGEN`) : ''), el('b', '', r ? r[1] : 'Geen wedstrijd gepland'), el('span', '', r ? mooi(r[0]) : ''));
-  vandaag.replaceChildren(el('small', '', 'VANDAAG'));
-  if (r && n === 0) return vandaag.append(el('h2', '', '🏁 Racedag. Succes!'));
+  vandaag.replaceChildren();
+  const dagkop = t => { const k = el('div', 'dagkop'); k.append(el('span', '', 'Vandaag'), el('b', '', t)); vandaag.append(k); };
+  if (r && n === 0) return dagkop('🏁 Racedag. Succes!');
   const item = pasAan(maakSchema(nu), nu).find(x => x[0] === nu);
-  if (!item) return vandaag.append(el('h2', '', 'Geen training gepland'));
+  if (!item) return dagkop('Geen training gepland');
   let w = item[1];
   const punten = signalen(gegevens.welzijn).reduce((t, x) => t + (x[1] || 0), 0);
   const g = gekozen[nu];
@@ -542,7 +543,8 @@ function toonHome() {
       knop.textContent = '✅ Staat in je kalender';
     } catch (e) { knop.textContent = 'Mislukt, probeer opnieuw'; knop.disabled = false; $('melding').textContent = foutTekst(e); }
   };
-  vandaag.append(el('h2', '', w[0]), el('p', '', w[1]), el('p', '', advies), knop);
+  dagkop(w[0]);
+  vandaag.append(el('p', '', w[1]), el('p', '', advies), knop);
 }
 function toonMeter() {
   const w = gegevens.welzijn.filter(x => x.ctl != null && x.atl != null).pop();
@@ -761,10 +763,15 @@ h1 button{margin-left:auto}h1 img{width:48px;height:48px;border-radius:50%;objec
 .ico{color:#0b5134}
 #nav2 button{font-size:.75rem}#nav2 .lijn{display:block;margin:0 auto 2px}
 #menu .lijn{margin-right:12px}.vormbalk .label .lijn{display:inline;width:18px;height:18px;margin:0 6px 0 0}
+.dagkop{display:flex;align-items:center;gap:10px}.dagkop b{flex:1;text-align:center;font-size:1.15rem}
+.vormbalk .deel{align-items:center}
+.vormbalk .deel svg.pijl{width:20px;height:20px;margin:0;flex:none}
+.vormbalk:has(.meer:not([hidden])) .pijl{transform:rotate(180deg)}
 </style>
 <script>
 (() => {
 const P = {
+  pijl: 'M6 9l6 6 6-6',
   huis: 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
   kalender: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
   klok: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l3 2',
@@ -799,9 +806,12 @@ toonMeter = () => {
     : punten >= 3 ? ['🔴 Rust', 'misschien niet gaan'] : punten ? ['🟠 Let op', 'doe rustig aan'] : ['🟢 Goed', 'klaar om te knallen'];
   status.replaceChildren(el('b', '', kop), el('small', '', onder));
   const vormP = s[0][1];
-  deel.replaceChildren(
+  const [vormTekst, herstelTekst] = [
     el('span', '', vormP == null ? '⚪ Vorm onbekend' : ['🟢 Vorm: fris', '🟠 Vorm: vermoeid', '🔴 Vorm: zwaar vermoeid'][vormP]),
-    el('span', '', !herstel.length ? '⚪ Herstel onbekend' : h >= 3 ? '🔴 Herstel: laag' : h ? '🟠 Herstel: matig' : '🟢 Herstel: goed'));
+    el('span', '', !herstel.length ? '⚪ Herstel onbekend' : h >= 3 ? '🔴 Herstel: laag' : h ? '🟠 Herstel: matig' : '🟢 Herstel: goed')];
+  const pijl = svg('pijl');
+  pijl.classList.add('pijl');
+  deel.replaceChildren(herstelTekst, vormTekst, pijl);
 };
 toonMeter();
 })();
