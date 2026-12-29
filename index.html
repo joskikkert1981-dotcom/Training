@@ -64,7 +64,7 @@ h1{background:none;box-shadow:none;color:var(--tekst);text-align:left;padding:0;
 <h1>🐸 Kikkerts Cross Coach</h1>
 
 <section id="login">
-<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 23</b></p>
+<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 24</b></p>
 <input id="sleutel" type="password" autocomplete="off" placeholder="API-sleutel">
 <button id="verbind">Verbinden</button>
 </section>
@@ -123,7 +123,7 @@ async function api(pad, opties = {}) {
 }
 
 const foutTekst = e => e instanceof TypeError
-  ? 'Er ging iets mis: ' + e.message + ' (versie 23). Stuur me een screenshot.'
+  ? 'Er ging iets mis: ' + e.message + ' (versie 24). Stuur me een screenshot.'
   : e.message;
 
 const RACES = [
@@ -767,6 +767,12 @@ h1 button{margin-left:auto}h1 img{width:48px;height:48px;border-radius:50%;objec
 .vormbalk .deel{align-items:center}
 .vormbalk .deel svg.pijl{width:20px;height:20px;margin:0;flex:none}
 .vormbalk:has(.meer:not([hidden])) .pijl{transform:rotate(180deg)}
+.vormbalk{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;text-align:center}
+.vormbalk .k1{grid-area:1/1}.vormbalk .k2{grid-area:1/2}.vormbalk .c3{grid-area:2/1;font-size:2.6rem}.vormbalk .c4{grid-area:2/2;width:100%;max-width:150px;justify-self:center}
+.vormbalk .c5{grid-area:3/1;font-size:1.3rem}.vormbalk #vorm.c6{grid-area:3/2;font-size:2.4rem}.vormbalk .c7{grid-area:4/1;font-size:.8rem;color:var(--zacht)}.vormbalk .c8{grid-area:4/2;font-size:.85rem}
+.vormbalk svg.pijl{grid-area:4/1/5/3;justify-self:center;width:20px;height:20px;margin:0}
+.vormbalk .meer{grid-area:5/1/6/3}
+.vormbalk:has(.meer:not([hidden])) .pijl{transform:rotate(180deg)}
 </style>
 <script>
 (() => {
@@ -791,27 +797,29 @@ const zet = (knop, icoon) => knop.replaceChildren(svg(icoon), knop.textContent.r
 document.querySelectorAll('.ico').forEach((s, i) => s.replaceChildren(svg(['kalender', 'maan', 'doel'][i])));
 
 document.querySelector('h1').append(document.querySelector('.groetrij img'));
-const kaart = document.querySelector('.vormbalk'), label = kaart.querySelector('.label'), status = kaart.querySelector('p');
-label.replaceChildren(svg('hartslag'), 'Vorm vandaag');
+const kaart = document.querySelector('.vormbalk'), meer = kaart.querySelector('.meer');
+const kopL = el('span', 'label k1'), kopR = el('span', 'label k2'), bolL = el('div', 'c3'), woord = el('b', 'c5'), advies = el('small', 'c7'), fris = el('span', 'c8'), vorm = $('vorm');
+kopR.append(svg('hartslag'), 'Vorm vandaag');
+meter.className = 'c4';
+vorm.className = 'c6';
+const pijl = svg('pijl');
+pijl.classList.add('pijl');
+kaart.replaceChildren(kopL, kopR, bolL, meter, woord, vorm, advies, fris, pijl, meer);
 kaart.after(vandaag);
-const deel = el('div', 'deel');
-kaart.querySelector('.meer').before(deel);
 
 const vorigeMeter = toonMeter;
 toonMeter = () => {
   vorigeMeter();
   const s = signalen(gegevens.welzijn), herstel = s.slice(1).filter(x => x[1] != null);
   const punten = s.reduce((t, x) => t + (x[1] || 0), 0), h = herstel.reduce((t, x) => t + x[1], 0);
-  const [kop, onder] = s.filter(x => x[1] != null).length < 2 ? ['⚪ Onbekend', 'te weinig gegevens']
-    : punten >= 3 ? ['🔴 Rust', 'misschien niet gaan'] : punten ? ['🟠 Let op', 'doe rustig aan'] : ['🟢 Goed', 'klaar om te knallen'];
-  status.replaceChildren(el('b', '', kop), el('small', '', onder));
-  const vormP = s[0][1];
-  const [vormTekst, herstelTekst] = [
-    el('span', '', vormP == null ? '⚪ Vorm onbekend' : ['🟢 Vorm: fris', '🟠 Vorm: vermoeid', '🔴 Vorm: zwaar vermoeid'][vormP]),
-    el('span', '', !herstel.length ? '⚪ Herstel onbekend' : h >= 3 ? '🔴 Herstel: laag' : h ? '🟠 Herstel: matig' : '🟢 Herstel: goed')];
-  const pijl = svg('pijl');
-  pijl.classList.add('pijl');
-  deel.replaceChildren(herstelTekst, vormTekst, pijl);
+  const [bol, kop, onder] = s.filter(x => x[1] != null).length < 2 ? ['⚪', 'Onbekend', 'te weinig gegevens']
+    : punten >= 3 ? ['🔴', 'Rust', 'misschien niet gaan'] : punten ? ['🟠', 'Let op', 'doe rustig aan'] : ['🟢', 'Goed', 'klaar om te knallen'];
+  kopL.textContent = h ? 'Herstel' : 'Advies';
+  bolL.textContent = bol;
+  woord.textContent = kop;
+  advies.textContent = onder;
+  const v = s[0][1];
+  fris.textContent = v == null ? '⚪ onbekend' : ['🟢 fris', '🟠 vermoeid', '🔴 zwaar vermoeid'][v];
 };
 toonMeter();
 })();
