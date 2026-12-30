@@ -64,7 +64,7 @@ h1{background:none;box-shadow:none;color:var(--tekst);text-align:left;padding:0;
 <h1>🐸 Kikkerts Cross Coach</h1>
 
 <section id="login">
-<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 26</b></p>
+<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 27</b></p>
 <input id="sleutel" type="password" autocomplete="off" placeholder="API-sleutel">
 <button id="verbind">Verbinden</button>
 </section>
@@ -123,7 +123,7 @@ async function api(pad, opties = {}) {
 }
 
 const foutTekst = e => e instanceof TypeError
-  ? 'Er ging iets mis: ' + e.message + ' (versie 26). Stuur me een screenshot.'
+  ? 'Er ging iets mis: ' + e.message + ' (versie 27). Stuur me een screenshot.'
   : e.message;
 
 const RACES = [
@@ -336,7 +336,7 @@ function signalen(welzijn) {
   const slaap = vers('sleepSecs');
   if (slaap) {
     const u = slaap / 3600;
-    uit.push([`Slaap ${u.toFixed(1).replace('.', ',')} uur`, u < 5 ? 2 : u < 6.5 ? 1 : 0]);
+    uit.push([`Slaap ${u.toFixed(1).replace('.', ',')} uur (doel 8)`, u < 5 ? 2 : u < 6.5 ? 1 : 0]);
   } else uit.push(['Slaap: geen meting', null]);
   return uit;
 }
@@ -786,6 +786,9 @@ h1 button{margin-left:auto}h1 img{width:48px;height:48px;border-radius:50%;objec
 .vormbalk .c5,.vormbalk #vorm.c6{font-size:1.6rem;font-weight:800;line-height:1.3;align-self:center}
 #uitleg{display:none}
 #stoplicht h3{font-size:1rem;margin:14px 0 2px}#stoplicht .cijfer{display:flex;justify-content:space-between;max-width:200px}#stoplicht .slot{color:var(--tekst);margin:14px 0 0}
+.statkop{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem;cursor:pointer;list-style:none}.statkop::after{content:'›';margin-left:auto}details[open]>.statkop::after{transform:rotate(90deg)}
+.tegel .statkop svg{width:22px;height:22px;margin:0;flex:none}
+details.tegel select{width:100%;margin-top:12px;font:inherit;padding:8px}details.tegel h3{font-size:1rem;margin:14px 0 4px}details.tegel .cijfer{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
 .vormbalk svg.pijl{grid-area:4/1/5/3;justify-self:center;width:20px;height:20px;margin:0}
 .vormbalk .meer{grid-area:5/1/6/3}
 .vormbalk:has(.meer:not([hidden])) .pijl{transform:rotate(180deg)}
@@ -794,6 +797,7 @@ h1 button{margin-left:auto}h1 img{width:48px;height:48px;border-radius:50%;objec
 (() => {
 const P = {
   batterij: 'M3 8h15v8H3zM21 11v2M6 11v2M9 11v2M12 11v2',
+  grafiek: 'M4 20V11M10 20V4M16 20v-7M3 20h18',
   pijl: 'M6 9l6 6 6-6',
   huis: 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
   kalender: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
@@ -824,6 +828,51 @@ pijl.classList.add('pijl');
 kaart.replaceChildren(kopL, kopR, bolL, meter, woord, vorm, advies, fris, pijl, meer);
 kaart.after(vandaag);
 
+// balk met ritstatistieken
+const stats = el('details', 'tegel'), statKop = el('summary', 'statkop'), keuze = el('select', ''), lijst = el('div', '');
+statKop.append(svg('grafiek'), 'Ritstatistieken');
+stats.append(statKop, keuze, lijst);
+vandaag.after(stats);
+const reeksen = {};
+let gevuld;
+const rij = (naam, waarde) => { const d = el('div', 'cijfer'); d.append(el('span', '', naam), el('b', '', waarde)); return d; };
+const getal = (x, eenheid, dec = 0) => x ? x.toLocaleString('nl-NL', { maximumFractionDigits: dec }) + ' ' + eenheid : null;
+const beste = (w, sec) => { if (w.length < sec) return 0; let som = 0, top = 0; w.forEach((x, i) => { som += x || 0; if (i >= sec) som -= w[i - sec] || 0; if (i >= sec - 1) top = Math.max(top, som); }); return Math.round(top / sec); };
+async function toonRit() {
+  const a = gegevens.ritten.find(x => String(x.id) === keuze.value);
+  if (!a) return lijst.replaceChildren(el('p', '', 'Geen ritten gevonden.'));
+  const np = a.icu_weighted_avg_watts, gem = a.icu_average_watts;
+  const groepen = [
+    ['Rit', [['Duur', getal(Math.round((a.moving_time || 0) / 60), 'min')], ['Afstand', getal((a.distance || 0) / 1000, 'km', 1)], ['Gem. snelheid', getal((a.average_speed || 0) * 3.6, 'km/u', 1)], ['Hoogtemeters', getal(a.total_elevation_gain, 'm')]]],
+    ['Vermogen', [['Gemiddeld', getal(gem, 'W')], ['NP', getal(np, 'W')], ['Variatie (NP / gem.)', np && gem ? (np / gem).toLocaleString('nl-NL', { maximumFractionDigits: 2 }) : null], ['Intensiteit', getal(a.icu_intensity, '%')], ['FTP', getal(a.icu_ftp, 'W')], ['Arbeid', getal((a.icu_joules || 0) / 1000, 'kJ')]]],
+    ['Hartslag en trappen', [['Gem. hartslag', getal(a.average_heartrate, 'bpm')], ['Max. hartslag', getal(a.max_heartrate, 'bpm')], ['Cadans', getal(a.average_cadence, 'rpm')]]],
+    ['Totaal', [['Belasting', getal(a.icu_training_load, '')], ['Calorieën', getal(a.calories, 'kcal')]]]
+  ];
+  const delen = [];
+  groepen.forEach(([titel, rijen]) => { const vol = rijen.filter(x => x[1]); if (vol.length) delen.push(el('h3', '', titel), ...vol.map(x => rij(...x))); });
+  const pieken = el('div', '');
+  lijst.replaceChildren(...(delen.length ? delen : [el('p', '', 'Deze rit heeft geen gegevens. Ritten die via Strava binnenkomen geeft Intervals.icu niet door.')]), pieken);
+  if (!gem) return;
+  try {
+    if (!reeksen[a.id]) {
+      const res = await fetch(`https://intervals.icu/api/v1/activity/${a.id}/streams.json?types=watts`, { headers: { Authorization: 'Basic ' + btoa('API_KEY:' + sleutel) } });
+      if (!res.ok) throw new Error();
+      reeksen[a.id] = (await res.json()).find(x => x.type === 'watts').data;
+    }
+    const w = reeksen[a.id];
+    pieken.replaceChildren(el('h3', '', 'Beste vermogen'), ...[['Maximaal', 1], ['5 seconden', 5], ['1 minuut', 60], ['5 minuten', 300], ['20 minuten', 1200]].map(([n, sec]) => [n, getal(beste(w, sec), 'W')]).filter(x => x[1]).map(x => rij(...x)));
+  } catch (e) { pieken.replaceChildren(el('p', '', 'Maximaal vermogen kon niet worden opgehaald.')); }
+}
+keuze.onchange = toonRit;
+const toonStats = () => {
+  if (gevuld === gegevens.ritten) return;
+  gevuld = gegevens.ritten;
+  keuze.replaceChildren(...gevuld.slice(0, 10).map(a => Object.assign(el('option', '', `${mooi(a.start_date_local.slice(0, 10))}: ${a.name || 'Activiteit'}`), { value: a.id })));
+  const fiets = gevuld.find(a => /Ride/.test(a.type));
+  if (fiets) keuze.value = fiets.id;
+  toonRit();
+};
+
 // boog met vakken rood, oranje, groen en een korte overgang; f = stand van de naald (0 tot 1)
 const boog = (f, g1, g2) => {
   const kleuren = [[224,83,61],[227,162,26],[47,168,102]], punt = (t, rr) => `${(60 - rr * Math.cos(Math.PI * t)).toFixed(2)} ${(62 - rr * Math.sin(Math.PI * t)).toFixed(2)}`;
@@ -841,6 +890,7 @@ const boog = (f, g1, g2) => {
 const vorigeMeter = toonMeter;
 toonMeter = () => {
   vorigeMeter();
+  toonStats();
   const s = signalen(gegevens.welzijn), herstel = s.slice(1).filter(x => x[1] != null);
   const punten = s.reduce((t, x) => t + (x[1] || 0), 0), h = herstel.reduce((t, x) => t + x[1], 0);
   const [, kop, onder] = s.filter(x => x[1] != null).length < 2 ? ['⚪', 'Onbekend', 'te weinig gegevens']
