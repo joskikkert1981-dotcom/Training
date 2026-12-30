@@ -64,7 +64,7 @@ h1{background:none;box-shadow:none;color:var(--tekst);text-align:left;padding:0;
 <h1>🐸 Kikkerts Cross Coach</h1>
 
 <section id="login">
-<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 30</b></p>
+<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 31</b></p>
 <input id="sleutel" type="password" autocomplete="off" placeholder="API-sleutel">
 <button id="verbind">Verbinden</button>
 </section>
@@ -123,7 +123,7 @@ async function api(pad, opties = {}) {
 }
 
 const foutTekst = e => e instanceof TypeError
-  ? 'Er ging iets mis: ' + e.message + ' (versie 30). Stuur me een screenshot.'
+  ? 'Er ging iets mis: ' + e.message + ' (versie 31). Stuur me een screenshot.'
   : e.message;
 
 const RACES = [
@@ -251,6 +251,13 @@ function regel(titel, onder) {
   return li;
 }
 
+function garminKnop(knop, klaar) {
+  const pad = klaar ? 'M5 13l4 4L19 7' : 'M9 2h6a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zM9 6h6v9H9zM11 18.5h2';
+  knop.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${pad}"/></svg>`;
+  knop.append(klaar ? 'Klaargezet voor Garmin' : 'Stuur naar Garmin');
+  knop.classList.add('garmin');
+  knop.classList.toggle('klaar', !!klaar);
+}
 async function zet(datum, [naam, , stappen], knop) {
   knop.disabled = true;
   try {
@@ -261,7 +268,7 @@ async function zet(datum, [naam, , stappen], knop) {
         start_date_local: datum + 'T00:00:00', description: stappen
       })});
     }
-    knop.textContent = 'Staat in je kalender';
+    garminKnop(knop, true);
   } catch (e) {
     knop.textContent = 'Mislukt, tik om opnieuw te proberen';
     knop.disabled = false;
@@ -292,10 +299,10 @@ function toonSchema() {
     li.className = 'kaart';
     li.style.borderLeftColor = kleur;
     const k = document.createElement('button');
-    k.textContent = 'Zet in mijn kalender';
+    garminKnop(k);
     k.onclick = () => zet(d, w, k);
     if (agenda.some(e => APPNAMEN.includes(e.name) && e.start_date_local.startsWith(d))) {
-      k.textContent = '✅ Staat in je kalender';
+      garminKnop(k, true);
       k.disabled = true;
     }
     li.append(k);
@@ -581,13 +588,13 @@ function lichter(w) {
   return [w[0], `Lichtere versie, ongeveer ${Math.round(totaal / 60)} min`, tekst];
 }
 function stuurKnop(nu, w) {
-  const knop = el('button', '', 'Stuur naar mijn Garmin');
+  const knop = el('button', '', 'Stuur naar Garmin');
   knop.onclick = async () => {
     knop.disabled = true;
     try {
       const al = (await api(`events?oldest=${nu}&newest=${nu}`)).find(e => APPNAMEN.includes(e.name));
       await api(al ? 'events/' + al.id : 'events', { method: al ? 'PUT' : 'POST', body: JSON.stringify({ category: 'WORKOUT', type: 'Ride', name: w[0], start_date_local: nu + 'T00:00:00', description: w[2] }) });
-      knop.textContent = '✅ Staat in je kalender';
+      knop.textContent = '✓ Klaargezet voor Garmin';
     } catch (e) { knop.textContent = 'Mislukt, probeer opnieuw'; knop.disabled = false; $('melding').textContent = foutTekst(e); }
   };
   return knop;
@@ -857,6 +864,10 @@ h1 button{margin-left:auto}h1 img{width:48px;height:48px;border-radius:50%;objec
 #uitleg{display:none}
 #stoplicht h3{font-size:1rem;margin:14px 0 2px}#stoplicht .cijfer{display:flex;justify-content:space-between;max-width:200px}#stoplicht .slot{color:var(--tekst);margin:14px 0 0}
 #ritstats select{width:100%;margin-top:12px;font:inherit;padding:8px}#ritstats h3{font-size:1rem;margin:14px 0 4px}#ritstats .cijfer{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.kaart button.garmin{display:flex;align-items:center;gap:8px;width:max-content;margin:10px 0 0 auto;padding:8px 16px;border-radius:999px;background:#dcf5b8;color:#0b5134;font-size:.9rem;font-weight:700}
+.kaart button.garmin svg{width:18px;height:18px;flex:none}
+.kaart button.garmin.klaar{background:none;color:var(--zacht);opacity:1;padding-right:0}
+li.kaart.open-pijl{padding-right:32px}li.kaart.open-pijl button.garmin{margin-right:-20px}li.kaart.open-pijl::after{top:8px;right:14px;transform:none;line-height:1}
 .open-pijl{position:relative;padding-right:40px;cursor:pointer}.open-pijl::after{content:'›';position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:1.8rem;font-weight:700;color:var(--zacht)}
 #training{width:min(92vw,420px);max-height:85vh;overflow:auto;border:0;border-radius:18px;padding:18px;background:var(--vlak);color:var(--tekst)}#training::backdrop{background:rgba(0,0,0,.5)}
 #training h2{margin:0}#training h3{font-size:1rem;margin:14px 0 4px}#training .stap{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
