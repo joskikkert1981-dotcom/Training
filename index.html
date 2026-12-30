@@ -64,7 +64,7 @@ h1{background:none;box-shadow:none;color:var(--tekst);text-align:left;padding:0;
 <h1>🐸 Kikkerts Cross Coach</h1>
 
 <section id="login">
-<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 27</b></p>
+<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 28</b></p>
 <input id="sleutel" type="password" autocomplete="off" placeholder="API-sleutel">
 <button id="verbind">Verbinden</button>
 </section>
@@ -123,7 +123,7 @@ async function api(pad, opties = {}) {
 }
 
 const foutTekst = e => e instanceof TypeError
-  ? 'Er ging iets mis: ' + e.message + ' (versie 27). Stuur me een screenshot.'
+  ? 'Er ging iets mis: ' + e.message + ' (versie 28). Stuur me een screenshot.'
   : e.message;
 
 const RACES = [
@@ -537,6 +537,7 @@ function toonHome() {
   const n = r ? Math.round((Date.parse(r[0]) - Date.parse(nu)) / 864e5) : 0;
   heroTekst.replaceChildren(el('small', '', r ? (n === 0 ? 'VANDAAG' : n === 1 ? 'MORGEN' : `OVER ${n} DAGEN`) : ''), el('b', '', r ? r[1] : 'Geen wedstrijd gepland'), el('span', '', r ? mooi(r[0]) : ''));
   vandaag.replaceChildren();
+  vandaag.onclick = null;
   const dagkop = t => { const k = el('div', 'dagkop'); k.append(el('span', '', 'Vandaag'), el('b', '', t)); vandaag.append(k); };
   if (r && n === 0) return dagkop('🏁 Racedag. Succes!');
   const item = pasAan(maakSchema(nu), nu).find(x => x[0] === nu);
@@ -547,6 +548,11 @@ function toonHome() {
   let advies = 'Volgens plan.';
   if (punten >= 3) { w = bouw(BIEB[5][1][0], HERSTEL, 45, 0); advies = '🔴 Rust is het beste. Wil je toch fietsen, dan alleen heel rustig.'; }
   else if (punten >= 1 && g) { w = bouw([g.x[0], g.x[1], g.x[2], g.x[3], g.x[4] > 80 ? g.x[4] - 4 : g.x[4]], g.soort, beschikbaar(nu) || 60, g.extra - 2); advies = '🟠 Lichtere versie voorgesteld.'; }
+  dagkop(w[0]);
+  vandaag.append(el('p', '', w[1]), el('p', '', advies), el('p', 'tik', 'Tik voor blokken en wattage ›'));
+  vandaag.onclick = () => toonTraining(nu, item[1], w);
+}
+function stuurKnop(nu, w) {
   const knop = el('button', '', 'Stuur naar mijn Garmin');
   knop.onclick = async () => {
     knop.disabled = true;
@@ -556,8 +562,44 @@ function toonHome() {
       knop.textContent = '✅ Staat in je kalender';
     } catch (e) { knop.textContent = 'Mislukt, probeer opnieuw'; knop.disabled = false; $('melding').textContent = foutTekst(e); }
   };
-  dagkop(w[0]);
-  vandaag.append(el('p', '', w[1]), el('p', '', advies), knop);
+  return knop;
+}
+const venster = document.body.appendChild(el('dialog'));
+venster.id = 'training';
+function toonTraining(nu, origineel, licht) {
+  const rit = gegevens.ritten.find(x => x.icu_ftp), ftp = rit ? rit.icu_ftp : 321;
+  const watt = p => Math.round(p * ftp / 500) * 5;
+  const tijdTekst = sec => sec % 60 ? (sec > 60 ? `${Math.floor(sec / 60)} min ${sec % 60} s` : `${sec} s`) : `${sec / 60} min`;
+  const NL = { Warmup: 'Warming-up', Cooldown: 'Uitfietsen', 'Main Set': 'Blok' };
+  const teken = w => {
+    const delen = [];
+    let keer = 1, totaal = 0;
+    w[2].split('\n').forEach(regel => {
+      const stap = regel.match(/^- (?:(\d+)m)?(?:(\d+)s)?\s+(?:ramp )?(\d+)(?:-(\d+))?%/);
+      if (stap) {
+        const sec = (+stap[1] || 0) * 60 + (+stap[2] || 0);
+        totaal += sec * keer;
+        const rij = el('div', 'stap');
+        rij.append(el('span', '', tijdTekst(sec)), el('b', '', (stap[4] ? `${watt(+stap[3])} naar ${watt(+stap[4])}` : watt(+stap[3])) + ' W'));
+        delen.push(rij);
+      } else if (regel.trim()) {
+        const kop = regel.match(/^(.*?)(?:\s+(\d+)x)?$/);
+        keer = +kop[2] || 1;
+        delen.push(el('h3', '', (NL[kop[1]] || kop[1]) + (keer > 1 ? `: ${keer} keer` : '')));
+      }
+    });
+    const keuze = el('div', 'keuze');
+    if (licht !== origineel) [['Lichter', licht], ['Origineel', origineel]].forEach(([n, v]) => {
+      const k = el('button', v === w ? 'aan' : '', n);
+      k.onclick = () => teken(v);
+      keuze.append(k);
+    });
+    const dicht = el('button', 'dicht', 'Sluiten');
+    dicht.onclick = () => venster.close();
+    venster.replaceChildren(el('h2', '', w[0]), el('p', '', `${Math.round(totaal / 60)} min, FTP ${ftp} W`), keuze, ...delen, stuurKnop(nu, w), dicht);
+  };
+  teken(licht);
+  venster.showModal();
 }
 function toonMeter() {
   const w = gegevens.welzijn.filter(x => x.ctl != null && x.atl != null).pop();
@@ -786,9 +828,11 @@ h1 button{margin-left:auto}h1 img{width:48px;height:48px;border-radius:50%;objec
 .vormbalk .c5,.vormbalk #vorm.c6{font-size:1.6rem;font-weight:800;line-height:1.3;align-self:center}
 #uitleg{display:none}
 #stoplicht h3{font-size:1rem;margin:14px 0 2px}#stoplicht .cijfer{display:flex;justify-content:space-between;max-width:200px}#stoplicht .slot{color:var(--tekst);margin:14px 0 0}
-.statkop{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem;cursor:pointer;list-style:none}.statkop::after{content:'›';margin-left:auto}details[open]>.statkop::after{transform:rotate(90deg)}
-.tegel .statkop svg{width:22px;height:22px;margin:0;flex:none}
-details.tegel select{width:100%;margin-top:12px;font:inherit;padding:8px}details.tegel h3{font-size:1rem;margin:14px 0 4px}details.tegel .cijfer{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+#ritstats select{width:100%;margin-top:12px;font:inherit;padding:8px}#ritstats h3{font-size:1rem;margin:14px 0 4px}#ritstats .cijfer{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.tik{color:var(--zacht);font-size:.85rem;text-align:right;margin:6px 0 0}
+#training{width:min(92vw,420px);max-height:85vh;overflow:auto;border:0;border-radius:18px;padding:18px;background:var(--vlak);color:var(--tekst)}#training::backdrop{background:rgba(0,0,0,.5)}
+#training h2{margin:0}#training h3{font-size:1rem;margin:14px 0 4px}#training .stap{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+#training button{width:100%;margin-top:12px}#training .keuze{display:flex;gap:8px}#training .keuze button{opacity:.5}#training .keuze button.aan{opacity:1}
 .vormbalk svg.pijl{grid-area:4/1/5/3;justify-self:center;width:20px;height:20px;margin:0}
 .vormbalk .meer{grid-area:5/1/6/3}
 .vormbalk:has(.meer:not([hidden])) .pijl{transform:rotate(180deg)}
@@ -829,10 +873,14 @@ kaart.replaceChildren(kopL, kopR, bolL, meter, woord, vorm, advies, fris, pijl, 
 kaart.after(vandaag);
 
 // balk met ritstatistieken
-const stats = el('details', 'tegel'), statKop = el('summary', 'statkop'), keuze = el('select', ''), lijst = el('div', '');
-statKop.append(svg('grafiek'), 'Ritstatistieken');
+const stats = el('details', 'rij'), statKop = el('summary'), keuze = el('select', ''), lijst = el('div', '');
+const statIco = el('span', 'ico'), statTitel = el('span', '', 'Ritstatistieken');
+statIco.append(svg('grafiek'));
+statTitel.append(el('small', '', 'Vermogen en hartslag per rit'));
+statKop.append(statIco, statTitel);
+stats.id = 'ritstats';
 stats.append(statKop, keuze, lijst);
-vandaag.after(stats);
+[...document.querySelectorAll('details.rij')].find(d => d.querySelector('summary').textContent.includes('Doelen toevoegen')).after(stats);
 const reeksen = {};
 let gevuld;
 const rij = (naam, waarde) => { const d = el('div', 'cijfer'); d.append(el('span', '', naam), el('b', '', waarde)); return d; };
