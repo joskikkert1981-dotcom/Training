@@ -64,7 +64,7 @@ h1{background:none;box-shadow:none;color:var(--tekst);text-align:left;padding:0;
 <h1>🐸 Kikkerts Cross Coach</h1>
 
 <section id="login">
-<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 28</b></p>
+<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 29</b></p>
 <input id="sleutel" type="password" autocomplete="off" placeholder="API-sleutel">
 <button id="verbind">Verbinden</button>
 </section>
@@ -123,7 +123,7 @@ async function api(pad, opties = {}) {
 }
 
 const foutTekst = e => e instanceof TypeError
-  ? 'Er ging iets mis: ' + e.message + ' (versie 28). Stuur me een screenshot.'
+  ? 'Er ging iets mis: ' + e.message + ' (versie 29). Stuur me een screenshot.'
   : e.message;
 
 const RACES = [
@@ -319,12 +319,12 @@ function signalen(welzijn) {
     uit.push(['Vorm ' + v, v < -25 ? 2 : v < -10 ? 1 : 0]);
   } else uit.push(['Vorm onbekend', null]);
 
-  const hrv = vers('hrv'), h = eerder('hrv');
-  if (hrv && h.length >= 7) {
-    const m = gem(h);
-    const laag = m - Math.max(Math.sqrt(gem(h.map(x => (x - m) ** 2))), m * 0.05);
-    const drie = reeks('hrv').slice(-3).every(x => x.hrv < laag);
-    uit.push([`HRV ${Math.round(hrv)} (normaal ${Math.round(m)})`, drie ? 2 : hrv < laag ? 1 : 0]);
+  const grens = dag(terug(7)), nacht = vers('hrv');
+  const week = reeks('hrv').filter(x => x.id > grens).map(x => x.hrv);
+  const basis = reeks('hrv').filter(x => x.id <= grens).map(x => x.hrv);
+  if (nacht && week.length >= 4 && basis.length >= 14) {
+    const m = gem(basis), sd = Math.sqrt(gem(basis.map(x => (x - m) ** 2))), nu7 = gem(week);
+    uit.push([`HRV 7 dagen ${Math.round(nu7)} (normaal ${Math.round(m)}), vannacht ${Math.round(nacht)}`, nu7 < m - sd ? 2 : nu7 < m - sd / 2 ? 1 : 0]);
   } else uit.push(['HRV: geen vergelijking mogelijk', null]);
 
   const rust = vers('restingHR'), r = eerder('restingHR');
@@ -336,7 +336,7 @@ function signalen(welzijn) {
   const slaap = vers('sleepSecs');
   if (slaap) {
     const u = slaap / 3600;
-    uit.push([`Slaap ${u.toFixed(1).replace('.', ',')} uur (doel 8)`, u < 5 ? 2 : u < 6.5 ? 1 : 0]);
+    uit.push([`Slaap ${u.toFixed(1).replace('.', ',')} uur (doel 8)`, u < 5 ? 2 : u < 7 ? 1 : 0]);
   } else uit.push(['Slaap: geen meting', null]);
   return uit;
 }
@@ -417,7 +417,7 @@ async function laad() {
   try {
     const nu = dag(new Date());
     const [welzijn, ritten, events] = await Promise.all([
-      api(`wellness?oldest=${dag(terug(28))}&newest=${nu}`),
+      api(`wellness?oldest=${dag(terug(42))}&newest=${nu}`),
       api(`activities?oldest=${dag(terug(30))}&newest=${nu}`),
       api(`events?oldest=${dag(terug(7))}&newest=${dag(terug(-180))}`)
     ]);
@@ -487,7 +487,7 @@ function bouw([naam, n, aan, uit, pct], soort, min, extra) {
   let r = Math.max(1, n + (rustig ? 0 : extra));
   while (r > 1 && vast + r * (aan + uit) / 60 > min) r--;
   const lang = n === 1 ? Math.min(aan, (min - vast) * 60) : aan;
-  const stappen = `Warmup\n- ${rustig ? 10 : 14}m 60%\n\nMain Set ${r}x\n- ${tijdstap(lang)} ${pct}%${uit ? `\n- ${tijdstap(uit)} 55%` : ''}\n\nCooldown\n- ${rustig ? 5 : 8}m 50%`;
+  const stappen = `Warmup\n- ${rustig ? 10 : 14}m ${Math.min(60, pct - 5)}%\n\nMain Set ${r}x\n- ${tijdstap(lang)} ${pct}%${uit ? `\n- ${tijdstap(uit)} 55%` : ''}\n\nCooldown\n- ${rustig ? 5 : 8}m 50%`;
   const tekst = `${r > 1 ? r + ' x ' : ''}${tijdstap(lang)} op ${pct}%, ongeveer ${Math.round(vast + r * (lang + uit) / 60)} min`;
   const w = [naam, tekst, stappen];
   STIJL.set(w, STIJL.get(soort));
@@ -538,6 +538,7 @@ function toonHome() {
   heroTekst.replaceChildren(el('small', '', r ? (n === 0 ? 'VANDAAG' : n === 1 ? 'MORGEN' : `OVER ${n} DAGEN`) : ''), el('b', '', r ? r[1] : 'Geen wedstrijd gepland'), el('span', '', r ? mooi(r[0]) : ''));
   vandaag.replaceChildren();
   vandaag.onclick = null;
+  vandaag.classList.remove('open-pijl');
   const dagkop = t => { const k = el('div', 'dagkop'); k.append(el('span', '', 'Vandaag'), el('b', '', t)); vandaag.append(k); };
   if (r && n === 0) return dagkop('🏁 Racedag. Succes!');
   const item = pasAan(maakSchema(nu), nu).find(x => x[0] === nu);
@@ -546,11 +547,32 @@ function toonHome() {
   const punten = signalen(gegevens.welzijn).reduce((t, x) => t + (x[1] || 0), 0);
   const g = gekozen[nu];
   let advies = 'Volgens plan.';
-  if (punten >= 3) { w = bouw(BIEB[5][1][0], HERSTEL, 45, 0); advies = '🔴 Rust is het beste. Wil je toch fietsen, dan alleen heel rustig.'; }
-  else if (punten >= 1 && g) { w = bouw([g.x[0], g.x[1], g.x[2], g.x[3], g.x[4] > 80 ? g.x[4] - 4 : g.x[4]], g.soort, beschikbaar(nu) || 60, g.extra - 2); advies = '🟠 Lichtere versie voorgesteld.'; }
+  if (punten >= 3) { w = ['Herstelrit', '30 min heel rustig', '- 30m 50%']; advies = '🔴 Rust is het beste. Wil je toch fietsen, dan alleen heel rustig.'; }
+  else if (punten >= 1) { w = lichter(w); advies = '🟠 Lichtere versie voorgesteld.'; }
   dagkop(w[0]);
-  vandaag.append(el('p', '', w[1]), el('p', '', advies), el('p', 'tik', 'Tik voor blokken en wattage ›'));
+  vandaag.append(el('p', '', w[1]), el('p', '', advies));
+  vandaag.classList.add('open-pijl');
   vandaag.onclick = () => toonTraining(nu, item[1], w);
+}
+function lichter(w) {
+  const rustigeRit = [...w[2].matchAll(/(\d+)%/g)].every(m => +m[1] <= 80);
+  let totaal = 0, keer = 1;
+  const tekst = w[2].split('\n').map(regel => {
+    const stap = regel.match(/^- (?:(\d+)m)?(?:(\d+)s)?(\s+(?:ramp )?)([\d-]+)%/);
+    if (stap) {
+      let sec = (+stap[1] || 0) * 60 + (+stap[2] || 0);
+      if (rustigeRit) sec = Math.max(60, Math.round(sec * 0.75 / 60) * 60);
+      totaal += sec * keer;
+      const pct = stap[4].split('-').map(p => rustigeRit ? Math.min(+p, Math.max(50, p - 5)) : p > 80 ? p - 4 : +p).join('-');
+      return `- ${Math.floor(sec / 60) ? Math.floor(sec / 60) + 'm' : ''}${sec % 60 ? sec % 60 + 's' : ''}${stap[3]}${pct}%`;
+    }
+    const kop = regel.match(/^(.*?)\s+(\d+)x$/);
+    if (regel.trim()) keer = 1;
+    if (!kop) return regel;
+    keer = Math.max(1, kop[2] - Math.max(1, Math.round(kop[2] / 4)));
+    return `${kop[1]} ${keer}x`;
+  }).join('\n');
+  return [w[0], `Lichtere versie, ongeveer ${Math.round(totaal / 60)} min`, tekst];
 }
 function stuurKnop(nu, w) {
   const knop = el('button', '', 'Stuur naar mijn Garmin');
@@ -589,7 +611,7 @@ function toonTraining(nu, origineel, licht) {
       }
     });
     const keuze = el('div', 'keuze');
-    if (licht !== origineel) [['Lichter', licht], ['Origineel', origineel]].forEach(([n, v]) => {
+    if (licht[2] !== origineel[2]) [['Lichter', licht], ['Origineel', origineel]].forEach(([n, v]) => {
       const k = el('button', v === w ? 'aan' : '', n);
       k.onclick = () => teken(v);
       keuze.append(k);
@@ -829,7 +851,7 @@ h1 button{margin-left:auto}h1 img{width:48px;height:48px;border-radius:50%;objec
 #uitleg{display:none}
 #stoplicht h3{font-size:1rem;margin:14px 0 2px}#stoplicht .cijfer{display:flex;justify-content:space-between;max-width:200px}#stoplicht .slot{color:var(--tekst);margin:14px 0 0}
 #ritstats select{width:100%;margin-top:12px;font:inherit;padding:8px}#ritstats h3{font-size:1rem;margin:14px 0 4px}#ritstats .cijfer{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
-.tik{color:var(--zacht);font-size:.85rem;text-align:right;margin:6px 0 0}
+.open-pijl{position:relative;padding-right:40px;cursor:pointer}.open-pijl::after{content:'›';position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:1.8rem;font-weight:700;color:var(--zacht)}
 #training{width:min(92vw,420px);max-height:85vh;overflow:auto;border:0;border-radius:18px;padding:18px;background:var(--vlak);color:var(--tekst)}#training::backdrop{background:rgba(0,0,0,.5)}
 #training h2{margin:0}#training h3{font-size:1rem;margin:14px 0 4px}#training .stap{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
 #training button{width:100%;margin-top:12px}#training .keuze{display:flex;gap:8px}#training .keuze button{opacity:.5}#training .keuze button.aan{opacity:1}
@@ -954,7 +976,7 @@ toonMeter = () => {
   woord.textContent = kop;
   advies.textContent = onder;
   const v = s[0][1];
-  fris.textContent = v == null ? 'onbekend' : ['fris', 'vermoeid', 'zwaar vermoeid'][v];
+  fris.textContent = v == null ? 'onbekend' : ['fris', 'trainingszone', 'zwaar vermoeid'][v];
 };
 toonMeter();
 })();
