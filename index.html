@@ -64,7 +64,7 @@ h1{background:none;box-shadow:none;color:var(--tekst);text-align:left;padding:0;
 <h1>🐸 Kikkerts Cross Coach</h1>
 
 <section id="login">
-<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 31</b></p>
+<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 32</b></p>
 <input id="sleutel" type="password" autocomplete="off" placeholder="API-sleutel">
 <button id="verbind">Verbinden</button>
 </section>
@@ -123,7 +123,7 @@ async function api(pad, opties = {}) {
 }
 
 const foutTekst = e => e instanceof TypeError
-  ? 'Er ging iets mis: ' + e.message + ' (versie 31). Stuur me een screenshot.'
+  ? 'Er ging iets mis: ' + e.message + ' (versie 32). Stuur me een screenshot.'
   : e.message;
 
 const RACES = [
@@ -157,13 +157,13 @@ function wedstrijden() {
 
 function maakSchema(nu) {
   const data = wedstrijden().map(r => r[0]);
-  if (!data.length) return [];
   const uit = [];
+  const eind = [data[data.length - 1] || nu, plus(nu, 56)].sort()[1];
   let zwaar = 0;
-  for (let d = plus(data[0] < nu ? data[0] : nu, 0); d < data[data.length - 1]; d = plus(d, 1)) {
+  for (let d = data[0] < nu ? data[0] : nu; d < eind; d = plus(d, 1)) {
     if (data.includes(d)) continue;
     const volgende = data.find(x => x > d);
-    const voor = Math.round((Date.parse(volgende) - Date.parse(d)) / 86400000);
+    const voor = volgende ? Math.round((Date.parse(volgende) - Date.parse(d)) / 86400000) : Infinity;
     const naRace = data.includes(plus(d, -1));
     let t = null;
     if (voor === 1) t = OPENERS;
@@ -172,6 +172,11 @@ function maakSchema(nu) {
     else if (voor === 4) t = zwaar++ % 2 ? KORT : VO2;
     else if (voor === 7) t = LANG;
     else if (voor === 11) t = DREMPEL;
+    else if (voor > 12) {
+      // geen wedstrijd in zicht: di drempel, wo duur, do interval, za lang; week 4 rustig
+      const wk = Math.floor((Date.parse(d) - Date.parse('2026-12-28')) / 6048e5), rustweek = ((wk % 4) + 4) % 4 === 3;
+      t = { 2: rustweek ? DUUR : DREMPEL, 3: DUUR, 4: wk % 2 ? KORT : VO2, 6: LANG }[new Date(d + 'T12:00:00Z').getUTCDay()] || null;
+    }
     if (t && d >= nu) uit.push([d, t]);
   }
   return uit;
@@ -258,16 +263,17 @@ function garminKnop(knop, klaar) {
   knop.classList.add('garmin');
   knop.classList.toggle('klaar', !!klaar);
 }
+const garminNaam = (d, n) => `${d.slice(8, 10)}/${d.slice(5, 7)} ${n}`;
+const vanApp = n => APPNAMEN.includes(String(n).replace(/^\d\d\/\d\d /, ''));
 async function zet(datum, [naam, , stappen], knop) {
   knop.disabled = true;
   try {
     const al = await api(`events?oldest=${datum}&newest=${datum}`);
-    if (!al.some(e => APPNAMEN.includes(e.name))) {
-      await api('events', { method: 'POST', body: JSON.stringify({
-        category: 'WORKOUT', type: 'Ride', name: naam,
-        start_date_local: datum + 'T00:00:00', description: stappen
-      })});
-    }
+    const oud = al.find(e => vanApp(e.name));
+    await api(oud ? 'events/' + oud.id : 'events', { method: oud ? 'PUT' : 'POST', body: JSON.stringify({
+      category: 'WORKOUT', type: 'Ride', name: garminNaam(datum, naam),
+      start_date_local: datum + 'T00:00:00', description: stappen
+    })});
     garminKnop(knop, true);
   } catch (e) {
     knop.textContent = 'Mislukt, tik om opnieuw te proberen';
@@ -301,7 +307,7 @@ function toonSchema() {
     const k = document.createElement('button');
     garminKnop(k);
     k.onclick = () => zet(d, w, k);
-    if (agenda.some(e => APPNAMEN.includes(e.name) && e.start_date_local.startsWith(d))) {
+    if (agenda.some(e => vanApp(e.name) && e.start_date_local.startsWith(d))) {
       garminKnop(k, true);
       k.disabled = true;
     }
@@ -513,11 +519,28 @@ let gekozen = {};
 pasAan = (lijst, nu) => basisPas(lijst, nu).map(([d, t]) => {
   const groep = BIEB.find(([s]) => t === s || STIJL.get(t) === STIJL.get(s) && t[0].slice(0, 4) === s[0].slice(0, 4));
   if (!groep) return [d, t];
-  const [soort, l] = groep, wk = week(d), x = l[((wk % l.length) + l.length) % l.length];
+  let [soort, l] = groep;
+  const wk = week(d);
+  let x = l[((wk % l.length) + l.length) % l.length];
   // opbouw: drie weken zwaarder, daarna een rustige week
   const extra = [0, 1, 2, -2][((wk % 4) + 4) % 4];
-  const w = bouw(x, soort, Math.min(beschikbaar(d) || 60, soort === LANG ? 130 : 90), extra);
-  gekozen[d] = { x, soort, extra };
+  let stap = extra;
+  const dagen = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+  const straks = dagen(nu, d), zwaarSoort = [VO2, KORT, DREMPEL].includes(soort);
+  if (wedstrijden().some(r => r[0] > d && dagen(d, r[0]) <= 4)) stap = Math.min(stap, 1);
+  const welzijn = gegevens.welzijn.filter(v => v.ctl != null);
+  if (welzijn.length && straks < 14) {
+    const laatste = gegevens.ritten.map(a => a.start_date_local.slice(0, 10)).sort().pop();
+    const stil = laatste ? dagen(laatste, nu) : 30;
+    const toen = welzijn.filter(v => v.id <= plus(nu, -28)).pop();
+    if (toen && welzijn[welzijn.length - 1].ctl < 0.85 * toen.ctl) stap = Math.min(stap, 0);
+    if (stil >= 14) {
+      stap = Math.min(stap, 0);
+      if (straks < 7 && zwaarSoort) { [soort, l] = BIEB.find(([s]) => s === DUUR); x = l[0]; }
+    } else if (stil >= 7 && straks < 7) stap = Math.min(stap, -1);
+  }
+  const w = bouw(x, soort, Math.min(beschikbaar(d) || 60, soort === LANG ? 130 : 90), stap);
+  gekozen[d] = { x, soort, extra: stap };
   return [d, w];
 });
 
@@ -592,8 +615,8 @@ function stuurKnop(nu, w) {
   knop.onclick = async () => {
     knop.disabled = true;
     try {
-      const al = (await api(`events?oldest=${nu}&newest=${nu}`)).find(e => APPNAMEN.includes(e.name));
-      await api(al ? 'events/' + al.id : 'events', { method: al ? 'PUT' : 'POST', body: JSON.stringify({ category: 'WORKOUT', type: 'Ride', name: w[0], start_date_local: nu + 'T00:00:00', description: w[2] }) });
+      const al = (await api(`events?oldest=${nu}&newest=${nu}`)).find(e => vanApp(e.name));
+      await api(al ? 'events/' + al.id : 'events', { method: al ? 'PUT' : 'POST', body: JSON.stringify({ category: 'WORKOUT', type: 'Ride', name: garminNaam(nu, w[0]), start_date_local: nu + 'T00:00:00', description: w[2] }) });
       knop.textContent = '✓ Klaargezet voor Garmin';
     } catch (e) { knop.textContent = 'Mislukt, probeer opnieuw'; knop.disabled = false; $('melding').textContent = foutTekst(e); }
   };
