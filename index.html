@@ -64,7 +64,7 @@ h1{background:none;box-shadow:none;color:var(--tekst);text-align:left;padding:0;
 <h1>🐸 Kikkerts Cross Coach</h1>
 
 <section id="login">
-<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 32</b></p>
+<p>Plak je API-sleutel van Intervals.icu (Instellingen, Ontwikkelaarsinstellingen). Hij wordt alleen op dit toestel bewaard. <b>Versie 33</b></p>
 <input id="sleutel" type="password" autocomplete="off" placeholder="API-sleutel">
 <button id="verbind">Verbinden</button>
 </section>
@@ -123,7 +123,7 @@ async function api(pad, opties = {}) {
 }
 
 const foutTekst = e => e instanceof TypeError
-  ? 'Er ging iets mis: ' + e.message + ' (versie 32). Stuur me een screenshot.'
+  ? 'Er ging iets mis: ' + e.message + ' (versie 33). Stuur me een screenshot.'
   : e.message;
 
 const RACES = [
@@ -148,11 +148,17 @@ const LANG = ['Lange duurrit', '2 uur rustig', rustig(120)];
 let agenda = [];
 const plus = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 
+const KRACHT = ['Kracht op de fiets', '', ''];
+const TECHNIEK = ['Techniekrit', '60 min rustig: bochten, op- en afstappen en klimmetjes oefenen', rustig(60)];
+const lees = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const bewaar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let prio = lees('icu_prio', {}), doel = lees('icu_doel', 'allround');
+const DOELEN = [['allround', 'Allround'], ['ftp', 'Hoger FTP'], ['vo2', 'Hoger VO2max'], ['explosief', 'Explosiviteit (cross)'], ['kracht', 'Kracht op de fiets'], ['duur', 'Langer volhouden'], ['techniek', 'Techniek'], ['fit', 'Fit blijven']];
 function wedstrijden() {
   const eigen = agenda.filter(e => String(e.category).startsWith('RACE'))
-    .map(e => [e.start_date_local.slice(0, 10), e.name || 'Wedstrijd']);
+    .map(e => [e.start_date_local.slice(0, 10), e.name || 'Wedstrijd', String(e.category).slice(5) || 'B']);
   const vast = RACES.filter(r => !eigen.some(e => e[0] === r[0]));
-  return [...eigen, ...vast].sort((x, y) => x[0].localeCompare(y[0]));
+  return [...eigen, ...vast].map(r => [r[0], r[1], prio[r[0]] || r[2] || 'B']).sort((x, y) => x[0].localeCompare(y[0]));
 }
 
 function maakSchema(nu) {
@@ -165,17 +171,29 @@ function maakSchema(nu) {
     const volgende = data.find(x => x > d);
     const voor = volgende ? Math.round((Date.parse(volgende) - Date.parse(d)) / 86400000) : Infinity;
     const naRace = data.includes(plus(d, -1));
+    const soorten = wedstrijden(), volg = soorten.find(r => r[0] === volgende);
+    const topA = soorten.find(r => r[2] === 'A' && r[0] > d);
+    const totA = topA ? Math.round((Date.parse(topA[0]) - Date.parse(d)) / 86400000) : Infinity;
+    const wk = Math.floor((Date.parse(d) - Date.parse('2026-12-28')) / 6048e5), fase = ((wk % 4) + 4) % 4;
     let t = null;
-    if (voor === 1) t = OPENERS;
+    if (voor === 1) t = volg[2] === 'C' ? DUUR : OPENERS;
     else if (naRace) t = HERSTEL;
-    else if (voor === 2) t = DUUR;
-    else if (voor === 4) t = zwaar++ % 2 ? KORT : VO2;
-    else if (voor === 7) t = LANG;
-    else if (voor === 11) t = DREMPEL;
-    else if (voor > 12) {
-      // geen wedstrijd in zicht: di drempel, wo duur, do interval, za lang; week 4 rustig
-      const wk = Math.floor((Date.parse(d) - Date.parse('2026-12-28')) / 6048e5), rustweek = ((wk % 4) + 4) % 4 === 3;
-      t = { 2: rustweek ? DUUR : DREMPEL, 3: DUUR, 4: wk % 2 ? KORT : VO2, 6: LANG }[new Date(d + 'T12:00:00Z').getUTCDay()] || null;
+    else if (totA <= 11) t = totA === 2 ? DUUR : totA === 4 ? (wk % 2 ? KORT : VO2) : totA === 7 ? LANG : totA === 11 ? DREMPEL : null;
+    else if (voor === 2 && volg[2] !== 'C') t = DUUR;
+    else {
+      const reps = [4, 5, 6, 3][fase];
+      KRACHT[1] = `${reps} keer 5 min op 85% met zwaar verzet (55 rpm)`;
+      const kracht = [KRACHT[0], KRACHT[1], `Warmup\n- 15m 60%\n\nMain Set ${reps}x\n- 5m 85% 55rpm\n- 3m 55%\n\nCooldown\n- 10m 55%`];
+      STIJL.set(kracht, ['🏋️', '#9461d6']);
+      STIJL.set(TECHNIEK, ['🌀', '#2fa866']);
+      // dinsdag, woensdag, donderdag, zaterdag per trainingsdoel
+      const [di, wo, don, za] = {
+        ftp: [DREMPEL, DUUR, DREMPEL, LANG], vo2: [VO2, DUUR, VO2, LANG], explosief: [KORT, DUUR, KORT, LANG],
+        kracht: [kracht, DUUR, DREMPEL, LANG], duur: [DREMPEL, DUUR, DUUR, LANG], techniek: [KORT, DUUR, TECHNIEK, LANG],
+        fit: [wk % 2 ? KORT : VO2, null, null, DUUR]
+      }[doel] || [DREMPEL, DUUR, wk % 2 ? KORT : VO2, LANG];
+      const dag7 = new Date(d + 'T12:00:00Z').getUTCDay();
+      t = { 2: fase === 3 ? DUUR : di, 3: wo, 4: don, 6: za }[dag7] || null;
     }
     if (t && d >= nu) uit.push([d, t]);
   }
@@ -194,7 +212,7 @@ function pasAan(lijst, nu) {
   const uit = [];
   for (let [d, t] of lijst) {
     if (!beschikbaar(d)) {
-      if (![VO2, KORT, DREMPEL, LANG].includes(t)) continue;
+      if (![VO2, KORT, DREMPEL, LANG].includes(t) && t[0] !== KRACHT[0]) continue;
       const nieuw = [-1, 1].map(n => plus(d, n)).find(x => x >= nu && beschikbaar(x) && !bezet.has(x) &&
         ![x, plus(x, 1), plus(x, 2), plus(x, -1)].some(y => data.includes(y)));
       if (!nieuw) continue;
@@ -221,7 +239,7 @@ function korter(t, min) {
   return v;
 }
 
-const APPNAMEN = ['Herstelrit', 'Rustige duurrit', 'Lange duurrit', 'Openers', 'VO2max 5x3', 'VO2max 4x3',
+const APPNAMEN = ['Kracht op de fiets', 'Techniekrit', 'Herstelrit', 'Rustige duurrit', 'Lange duurrit', 'Openers', 'VO2max 5x3', 'VO2max 4x3',
   '30/30 crossprikkels', 'Drempel 3x10', 'Drempel 2x10'];
 
 function toonDagen() {
@@ -296,8 +314,14 @@ function toonSchema() {
   items.sort((x, y) => x[0].localeCompare(y[0]));
   $('schema').replaceChildren(...items.map(([d, w, naam]) => {
     if (!w) {
+      const letter = document.createElement('select');
+      letter.className = 'letter';
+      [['A', 'A: topwedstrijd'], ['B', 'B: wekelijkse wedstrijd'], ['C', 'C: minder belangrijk']].forEach(([v, n]) => letter.add(new Option(n, v)));
+      letter.value = komend.find(x => x[0] === d)[2];
+      letter.onchange = () => { prio[d] = letter.value; bewaar('icu_prio', prio); toonSchema(); toonHome(); };
       const r = regel(`🏁 ${mooi(d)}: ${naam}`, 'Wedstrijd');
       r.className = 'kaart race';
+      r.append(letter);
       return r;
     }
     const [icoon, kleur] = STIJL.get(w);
@@ -600,7 +624,7 @@ function lichter(w) {
       if (rustigeRit) sec = Math.max(60, Math.round(sec * 0.75 / 60) * 60);
       totaal += sec * keer;
       const pct = stap[4].split('-').map(p => rustigeRit ? Math.min(+p, Math.max(50, p - 5)) : p > 80 ? p - 4 : +p).join('-');
-      return `- ${Math.floor(sec / 60) ? Math.floor(sec / 60) + 'm' : ''}${sec % 60 ? sec % 60 + 's' : ''}${stap[3]}${pct}%`;
+      return `- ${Math.floor(sec / 60) ? Math.floor(sec / 60) + 'm' : ''}${sec % 60 ? sec % 60 + 's' : ''}${stap[3]}${pct}%${regel.slice(stap[0].length)}`;
     }
     const kop = regel.match(/^(.*?)\s+(\d+)x$/);
     if (regel.trim()) keer = 1;
@@ -638,7 +662,7 @@ function toonTraining(nu, origineel, licht) {
         const sec = (+stap[1] || 0) * 60 + (+stap[2] || 0);
         totaal += sec * keer;
         const rij = el('div', 'stap');
-        rij.append(el('span', '', tijdTekst(sec)), el('b', '', (stap[4] ? `${watt(+stap[3])} naar ${watt(+stap[4])}` : watt(+stap[3])) + ' W'));
+        rij.append(el('span', '', tijdTekst(sec)), el('b', '', (stap[4] ? `${watt(+stap[3])} naar ${watt(+stap[4])}` : watt(+stap[3])) + ' W' + (regel.match(/\d+rpm/) ? ', ' + regel.match(/\d+rpm/)[0].replace('rpm', ' rpm') : '')));
         delen.push(rij);
       } else if (regel.trim()) {
         const kop = regel.match(/^(.*?)(?:\s+(\d+)x)?$/);
@@ -891,6 +915,7 @@ h1 button{margin-left:auto}h1 img{width:48px;height:48px;border-radius:50%;objec
 .kaart button.garmin svg{width:18px;height:18px;flex:none}
 .kaart button.garmin.klaar{background:none;color:var(--zacht);opacity:1;padding-right:0}
 li.kaart.open-pijl{padding-right:32px}li.kaart.open-pijl button.garmin{margin-right:-20px}li.kaart.open-pijl::after{top:8px;right:14px;transform:none;line-height:1}
+select.letter,select.doel{width:100%;margin-top:8px;font:inherit;padding:8px;border-radius:10px}
 .open-pijl{position:relative;padding-right:40px;cursor:pointer}.open-pijl::after{content:'›';position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:1.8rem;font-weight:700;color:var(--zacht)}
 #training{width:min(92vw,420px);max-height:85vh;overflow:auto;border:0;border-radius:18px;padding:18px;background:var(--vlak);color:var(--tekst)}#training::backdrop{background:rgba(0,0,0,.5)}
 #training h2{margin:0}#training h3{font-size:1rem;margin:14px 0 4px}#training .stap{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
@@ -904,6 +929,7 @@ li.kaart.open-pijl{padding-right:32px}li.kaart.open-pijl button.garmin{margin-ri
 const P = {
   batterij: 'M3 8h15v8H3zM21 11v2M6 11v2M9 11v2M12 11v2',
   grafiek: 'M4 20V11M10 20V4M16 20v-7M3 20h18',
+  doel: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8z',
   pijl: 'M6 9l6 6 6-6',
   huis: 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
   kalender: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
@@ -943,6 +969,17 @@ statKop.append(statIco, statTitel);
 stats.id = 'ritstats';
 stats.append(statKop, keuze, lijst);
 [...document.querySelectorAll('details.rij')].find(d => d.querySelector('summary').textContent.includes('Doelen toevoegen')).after(stats);
+const doelBalk = el('details', 'rij'), doelKop = el('summary'), doelIco = el('span', 'ico'), doelTitel = el('span', '', 'Trainingsdoel'), doelUit = el('small'), doelKeuze = el('select', 'doel');
+doelIco.append(svg('doel'));
+DOELEN.forEach(([v, n]) => doelKeuze.add(new Option(n, v)));
+doelKeuze.value = doel;
+const doelTekst = () => doelUit.textContent = DOELEN.find(x => x[0] === doelKeuze.value)[1];
+doelTekst();
+doelTitel.append(doelUit);
+doelKop.append(doelIco, doelTitel);
+doelBalk.append(doelKop, doelKeuze, el('p', '', 'Bepaalt de training op dinsdag en donderdag. Rond een A-wedstrijd gaat het wedstrijdschema voor.'));
+stats.before(doelBalk);
+doelKeuze.onchange = () => { doel = doelKeuze.value; bewaar('icu_doel', doel); doelTekst(); toonSchema(); toonHome(); };
 const reeksen = {};
 let gevuld;
 const rij = (naam, waarde) => { const d = el('div', 'cijfer'); d.append(el('span', '', naam), el('b', '', waarde)); return d; };
